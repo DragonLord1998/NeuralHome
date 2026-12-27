@@ -15,6 +15,7 @@ const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
   WINGED = ['window', 'curtain'], // both sides go together
   ONE_SWITCH = ['lamp', 'tv', 'switch', 'fan'], // touched anywhere, their switch is meant
   FAST = { switch: 16, tap: 9 }, // how quickly parts go to where they belong; everything else like something with weight
+  FOLLOWS = 6, // 1 / seconds: how quickly the light on somebody becomes that of the place where they are now
   bright = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 
 export async function createHome(device, options = {}) {
@@ -79,6 +80,7 @@ export class Home {
     this.held = new Map(); // and what of it is in somebody's hands: { matrix, open }
     this.lies = null; // the use for which somebody lies down or lies,
     this.settled = false; // and whether they lie already
+    this.shine = null; // the light on whoever is there
     this.doing = [];
     this.later = [];
     this.parts = {};
@@ -298,7 +300,7 @@ export class Home {
   // Who is there: places of the joints by their roles, or null. Seats, blankets, cushions, water and shadows take notice. What they lie down
   // for is known from use() or phase(): then the blanket of the bed opens and covers them, and a loose cushion comes under their head
   person(places) {
-    if (this.someone && !places) this.lies = null; // they have gone
+    if (this.someone && !places) this.lies = this.shine = null; // they have gone
     this.places = places;
     this.someone = personOf(places);
     for (const b of this.blankets) b.look(places);
@@ -494,6 +496,16 @@ export class Home {
       ),
       around = [0, 1, 2].map((c) => Math.max(0, six.reduce((q, s) => q + s[c], 0) / 6 - colour[c] * share));
     return { to, colour: colour.map((v) => v * e), around: around.map((v) => v * e) };
+  }
+
+  // The same for somebody who is there, once in every picture: it changes softly when a lamp goes on or they walk away from it. The first time,
+  // and when somebody comes again after person(null), it is there at once
+  lightOn(place, dt) {
+    const now = this.lightAt(place),
+      old = this.shine || now,
+      u = 1 - Math.exp(-dt * FOLLOWS),
+      mix = (k) => old[k].map((v, i) => v + (now[k][i] - v) * u);
+    return (this.shine = { to: norm(mix('to')), colour: mix('colour'), around: mix('around') });
   }
 
   // the eye opens a little in dark rooms and closes a little on the balcony

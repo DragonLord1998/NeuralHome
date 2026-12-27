@@ -88,6 +88,7 @@ node --test tests/ways.test.mjs              # the page and Python find the same
 node --test tests/lying.test.mjs             # blanket and cushion of somebody who lies down
 node --test tests/eye.test.mjs               # what a visitor sees, also of twenty recorded falls
 node --test tests/water.test.mjs             # streams, bath and towel; Python says the same
+node --test tests/light.test.mjs             # the light on somebody who is there
 npm install playwright && npx playwright install chromium
 node tests/page.js                           # uses the flat in a browser
 ```
