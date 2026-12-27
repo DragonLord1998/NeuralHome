@@ -68,3 +68,22 @@ test('whoever comes again does not bring the light of where they were', () => {
   home.person(null);
   assert.ok(apart(home.lightOn(there, MOMENT), home.lightAt(there)) < 1e-9);
 });
+
+const bright = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+const around = (home, place) => home.sixLights(place).reduce((a, c) => a + bright(c), 0) / 6;
+
+test('what stands on a table does not get the dark from under it', () => {
+  for (const name of ['flat', 'cabin']) {
+    const home = open(name);
+    home.evening(true);
+    for (let k = 0; k < 150; k++) picture(home);
+    const tables = home.plan.things.filter((t) => ['table', 'desk', 'bed', 'sofa'].includes(t.kind));
+    assert.ok(tables.length > 1);
+    for (const { id, boxes } of tables) {
+      const [x, y, z, , high] = boxes[0],
+        on = around(home, [x, y + high / 2 + 0.05, z]),
+        over = around(home, [x, y + high / 2 + 0.5, z]);
+      assert.ok(on > 0.6 * over, `${name}, ${id}: ${on}, half a metre higher ${over}`);
+    }
+  }
+});

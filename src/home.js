@@ -101,6 +101,7 @@ export class Home {
     this.blankets = plan.things.filter((t) => t.cover).map((t) => new BedBlanket(t));
     this.cushions = new Cushions(this);
     this.openings = plan.openings.filter((o) => o.kind !== 'window').map(openingBox);
+    this.tops = this.topsOver();
     this.waters = new Water(this);
     this.frame = this.emptyFrame();
     for (const [key, to] of Object.entries(plan.first || {})) this.set(...key.split('.'), to, { now: true });
@@ -432,6 +433,22 @@ export class Home {
   }
 
   // ---- light: worked out beforehand on a grid in the air, from six sides ----
+  // the height of the table, bed or sofa that a point of the grid is under or in
+  topsOver() {
+    const { n, at, step } = this.head.probe,
+      boxes = this.plan.things.flatMap((t) => t.boxes || []),
+      tops = new Float32Array(n[0] * n[1] * n[2]).fill(Infinity);
+    for (let i = 0; i < tops.length; i++) {
+      const [x, y, z] = [Math.floor(i / (n[1] * n[2])), Math.floor(i / n[2]) % n[1], i % n[2]].map((k, a) => at[a] + k * step[a]);
+      for (const [bx, by, bz, wide, high, deep, turn] of boxes) {
+        const [u, v, c, s] = [x - bx, z - bz, Math.cos(turn), Math.sin(turn)],
+          top = by + high / 2;
+        if (top > y && Math.abs(c * u - s * v) < wide / 2 && Math.abs(s * u + c * v) < deep / 2) tops[i] = Math.min(tops[i], top);
+      }
+    }
+    return tops;
+  }
+
   // how much daylight the curtains of a room let in
   shut(room) {
     const w = this.plan.windows[this.rooms[room]?.window],
@@ -467,8 +484,10 @@ export class Home {
     };
     for (let c = 0; c < 8; c++) {
       const q = k.map((v, i) => Math.min(probe.n[i] - 1, v + ((c >> i) & 1))),
-        w = f.reduce((a, v, i) => a * ((c >> i) & 1 ? v : 1 - v), 1),
-        place = q.map((v, i) => probe.at[i] + v * probe.step[i]);
+        w = f.reduce((a, v, i) => a * ((c >> i) & 1 ? v : 1 - v), 1);
+      // under a table it is dark: for what is on it the next point above counts instead
+      while (q[1] < ny - 1 && this.tops[(q[0] * ny + q[1]) * nz + q[2]] < p[1] + 0.01) q[1]++;
+      const place = q.map((v, i) => probe.at[i] + v * probe.step[i]);
       // no light through walls, only through doorways
       if (w > 1e-4 && (this.roomOf(place) === room || this.openings.some((b) => within(b, place)))) take(q, w);
     }
