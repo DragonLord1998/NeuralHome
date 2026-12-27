@@ -6,6 +6,7 @@ towards +x. The page finds its ways by the same rules (src/ways.js)."""
 import base64
 import heapq
 import json
+import math
 from functools import lru_cache
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import numpy as np
 SHY = 0.30  # metres: closer to a wall than this, beyond the free edge, a way counts as longer
 SHYNESS = 1.5  # so many times longer right at the edge
 STEP = 0.025  # metres between two looks along a line
+ASIDE = 0.24  # metres between somebody and the arc of a door
 SIDES = [(a, b) for b in (-1, 0, 1) for a in (-1, 0, 1) if a or b]
 
 
@@ -63,6 +65,35 @@ class Flat:
             far = np.hypot(*np.maximum(own, 0).T)
             rows = rows[far <= reach][np.argsort(far[far <= reach], kind="stable")]
         return rows
+
+    # ---- doors ----
+    def swings(self, door, at):
+        """(place of the hinge, how wide the door is) if this door opens towards (x, z), else None"""
+        t = self.things[door]
+        leaf = next((p for p in t["parts"] if p["id"] == "leaf" and p["kind"] == "hinge"), None)
+        if not leaf:
+            return None
+        (px, _, pz), (x, _, z) = leaf["pivot"], t["at"]
+        dx, dz = x - px, z - pz
+        dx, dz = (math.copysign(1, dx), 0.0) if abs(dx) > abs(dz) else (0.0, math.copysign(1, dz))
+        a = leaf["to"]
+        ox, oz = dx * math.cos(a) + dz * math.sin(a), dz * math.cos(a) - dx * math.sin(a)  # where the open door points to
+        return ((px, pz), t["size"][0]) if ox * (at[0] - px) + oz * (at[1] - pz) > 0.1 else None
+
+    def aside(self, door, at):
+        """The closest place next to the arc of a door for somebody at (x, z), where one stands while it swings. None if it opens to the other
+        side, or if there is no such place"""
+        towards = self.swings(door, at)
+        if not towards:
+            return None
+        (px, pz), wide = towards
+        there = []
+        for k in range(24):
+            for far in (wide + ASIDE, wide + ASIDE + 0.2):
+                p = px + far * math.sin(k * math.pi / 12), pz + far * math.cos(k * math.pi / 12)
+                if self.swings(door, p) and self.is_free(p):
+                    there.append((math.hypot(p[0] - at[0], p[1] - at[1]), *p))
+        return min(there)[1:] if there else None
 
     # ---- the floor ----
     def _space(self):

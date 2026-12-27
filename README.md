@@ -21,6 +21,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 - [x] Boxes to bump into for whatever is heavy or stands on the floor, the trunks of the small trees too; leaves, curtains and cushions give way
 - [x] Every thing says how it is used: where one stands and sits, which movement belongs to it, what moves meanwhile
 - [x] A simple file format and the tools for your own rooms, with a small second home as an example
+- [x] Somebody who lives there: walks to a thing through doors that open in time, uses it, gets up again, and finds something to do when left alone (Python, for any character)
 - [ ] A character that uses all of it. That happens in [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio)
 
 ## Use it in your own page
@@ -60,6 +61,19 @@ boxes = flat.boxes(near=cook["stand"][:2])  # x, y, z, width, height, depth, ang
 
 `flat.uses` lists everything that can be done, `Track` follows a way with rounded corners, `Mesh` reads the triangles.
 
+Somebody who lives in it needs a character that can walk and play movements:
+
+```python
+from neuralhome import Resident
+
+resident = Resident(flat, character, load, tell)  # load finds movements, tell hears what happens
+resident.use("sofa", "sit")  # walks there, sits down, and gets up before anything else is done
+resident.live(True)  # left alone, does what there is to do
+resident.step(1 / 30)  # in every moment, before the character's own step
+```
+
+[docs/character.md](docs/character.md) lists the few things the character has to offer. The `Engine` of [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) does; none of it is imported here.
+
 ## Make your own room
 
 `python tools/make.py cabin --rays 64` builds the small home from its layout, a Python file of 150 lines. [docs/make-your-own.md](docs/make-your-own.md) shows how to go on from there, [docs/format.md](docs/format.md) explains the files. The light is worked out beforehand, by day and for every lamp on its own; an ordinary processor is enough for one room, for a whole flat a graphics card by NVIDIA helps a lot.
@@ -67,7 +81,7 @@ boxes = flat.boxes(near=cook["stand"][:2])  # x, y, z, width, height, depth, ang
 ## Tests
 
 ```
-python -m unittest discover python/tests     # ways, boxes, uses, mesh
+python -m unittest discover python/tests     # ways, boxes, uses, mesh, and somebody who uses everything
 node --test tests/ways.test.mjs              # the page and Python find the same ways
 node --test tests/lying.test.mjs             # blanket and cushion of somebody who lies down
 node --test tests/eye.test.mjs               # what a visitor sees, also of twenty recorded falls
@@ -83,7 +97,7 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 | Until the page can be used, files on the same computer | 3 to 4 s |
 | A picture of the living room, 960 x 600, smoothed four times | 14 ms |
 | Page test | 58 checks, about half a minute |
-| Python tests | 8 tests, 52 s of processor time; every way between all places where something is used |
+| Python tests | 25 tests, 52 s of processor time; every way between all places where something is used |
 
 ## Still open
 
@@ -95,7 +109,7 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 - The view outside is one picture and its mirror image, side by side; from the balcony one can see where they meet.
 - An open window and a drawn curtain go through each other.
 - There is no sound.
-- The way finder knows the doors as open. The demo opens them on the way; a character has to do the same.
+- The way finder knows the doors as open. The demo and `Resident` open them on the way; whoever uses `way` alone has to do the same.
 
 ## The Neural series
 

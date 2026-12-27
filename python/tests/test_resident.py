@@ -1,0 +1,313 @@
+"""python -m unittest discover python/tests     Somebody lives in both homes: uses everything, is disturbed, and is left alone."""
+
+import math
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+HERE = Path(__file__).resolve()
+sys.path[:0] = [str(HERE.parents[1]), str(HERE.parent)]
+from neuralhome import LATER, Flat, Resident, needs  # noqa: E402
+from somebody import Somebody  # noqa: E402
+
+HOME = HERE.parents[2] / "home"
+DT = 1 / 30
+
+
+def movement(wish, once=False):
+    """one made to measure: 2 s in, 2 s round and round, 2 s out; or 3 s from beginning to end"""
+    about = {"seat": wish.get("seat"), "touch": [{"at": wish["touch"]}] if "touch" in wish else None}
+    if once:
+        return SimpleNamespace(seconds=3.0, fps=30, parts={}, about=about)
+    return SimpleNamespace(seconds=6.0, fps=30, parts={"loop": (60, 120)}, about=about)
+
+
+class Life:
+    """a home with somebody in it, and what was told of them"""
+
+    def __init__(self, home="flat", load=None, **more):
+        self.flat, self.body, self.news, self.time = Flat(HOME / f"{home}.json"), Somebody(), [], 0.0
+        self.once = {u["clip"] for u in self.flat.uses for a in u.get("acts", ()) if a[2] == "once"} | {"lamp_touch", "pick_up"}
+        steps = {u["step"]["clip"] for u in self.flat.uses if u.get("step")}
+        make = load or (lambda wish: movement(wish, wish["clip"] in self.once | steps))
+        self.r = Resident(self.flat, self.body, make, lambda **m: self.news.append((self.time, m)), **more)
+        self.body.place(*self.flat.start)
+
+    def moment(self):
+        self.r.step(DT)
+        self.body.step(DT)
+        self.time += DT
+
+    def until(self, ready, most=60.0):
+        """seconds until ready(), or None"""
+        begin = self.time
+        while self.time < begin + most:
+            self.moment()
+            if ready():
+                return self.time - begin
+        return None
+
+    def told(self, kind, key="phase"):
+        return [m[key] for _, m in self.news if m["t"] == kind]
+
+    def phase(self):
+        return getattr(self.r.errand, "phase", None)
+
+    def idle(self):
+        return not self.r.errand and not self.r.after
+
+
+class Uses(unittest.TestCase):
+    def test_everything(self):
+        """each use from where the last one ended: it goes there, does it in the right order, ends in time and holds nothing any more"""
+        for home in ("flat", "cabin"):
+            life = Life(home)
+            for u in life.flat.uses:
+                with self.subTest(f"{home}: {u['thing']} {u['do']}"):
+                    life.news.clear()
+                    life.r.use(u["thing"], u["do"])
+                    self.assertIsNotNone(life.until(lambda: life.phase() in ("loop", "once"), 60), life.news[-3:])
+                    at = life.body.place_and_heading[:2]
+                    self.assertLess(math.dist(at, u["seat"][0:3:2] if u.get("seat") else u["stand"][:2]), 1.3)
+                    life.until(lambda: False, 1.0)
+                    life.r.stop()
+                    self.assertIsNotNone(life.until(life.idle, 60))
+                    acts, phases = life.told("act"), {a[2] for a in u.get("acts", ()) if a[1] != "leaf"}  # a door is moved by a hand
+                    self.assertTrue(phases <= set(acts), (phases, acts))
+                    self.assertIn(acts, ([], ["once"], ["in", "loop", "out"]))
+                    self.assertEqual(life.told("doing")[-1], None)
+                    self.assertFalse(life.told("note", "text"))
+                    self.assertEqual((life.r.lift, life.r.within), (0.0, None))
+                    self.assertTrue(life.flat.is_free(life.flat.near(life.body.place_and_heading[:2])))
+
+    def test_what_is_needed(self):
+        """the wishes: seen from where one stands, and the same for the same use"""
+        flat = Flat(HOME / "flat.json")
+        for u in flat.uses:
+            wishes = needs(u)
+            self.assertEqual(wishes, needs(u))
+            self.assertEqual(wishes[-1][0], "main")
+            self.assertEqual(wishes[-1][1]["clip"], u["clip"])
+            if u.get("seat"):
+                left, up, ahead = wishes[-1][1]["seat"]
+                self.assertLess(math.hypot(left, ahead), 1.6)
+                self.assertAlmostEqual(up, (u.get("seat0") or u["seat"])[1], delta=0.006)
+        self.assertEqual([k for k, _ in needs(flat.use("bathtub", "shower"))][:2], ["over", "back"])
+
+    def test_what_cannot_be_done(self):
+        life = Life(missing=[("sofa", "sit")])
+        for thing, what in (("sofa", "sit"), ("sofa", "fly"), ("nobody", "sit")):
+            with self.assertRaises(ValueError):
+                life.r.use(thing, what)
+        self.assertTrue(life.idle())
+
+    def test_the_chair_goes_to_the_table(self):
+        life = Life()
+        u = next(u for u in life.flat.uses if u.get("seat0") and u.get("seat"))
+        life.r.use(u["thing"], u["do"])
+        life.until(lambda: life.phase() == "loop")
+        a = life.body.place_and_heading
+        life.until(lambda: False, 1.5)
+        b = life.body.place_and_heading
+        far = math.hypot(u["seat"][0] - u["seat0"][0], u["seat"][2] - u["seat0"][2])
+        self.assertAlmostEqual(math.dist(a[:2], b[:2]), far, delta=0.02 + 0.8 * abs(u["seat"][3] - u["seat0"][3]))
+        life.r.stop()
+        life.until(life.idle)
+        self.assertLess(math.dist(life.body.place_and_heading[:2], u["stand"][:2]), 0.02)
+
+    def test_something_is_fetched_and_put_back(self):
+        life = Life()
+        u = next(u for u in life.flat.uses if u.get("fetch") and u.get("holds"))
+        held = set()
+        life.r.use(u["thing"], u["do"])
+        life.until(lambda: held.add(life.r.errand.holds) or life.phase() == "loop")
+        self.assertEqual(life.r.errand.holds, u["holds"])
+        life.r.stop()
+        life.until(life.idle)
+        self.assertEqual(life.told("after", "thing"), [u["thing"]])
+
+    def test_over_the_edge_of_the_bath(self):
+        life, high = Life(), []
+        life.r.use("bathtub", "shower")
+        life.until(lambda: high.append(life.r.lift) or life.phase() == "loop")
+        self.assertAlmostEqual(high[-1], 0.125, 3)
+        self.assertLess(max(np.diff(high)), 0.02)  # the floor rises softly
+        life.body.push()  # it stands up again in the bath, and climbs out by itself
+        self.assertIsNotNone(life.until(lambda: life.r.within is None, 30))
+        self.assertIsNotNone(life.until(lambda: life.idle() and life.r.lift == 0, 30))
+
+
+class Doors(unittest.TestCase):
+    def leaf(self, life, name):
+        """least distance from somebody to the leaf of this door as it moves"""
+        t = life.flat.things[name]
+        p = next(p for p in t["parts"] if p["id"] == "leaf")
+        if p["kind"] != "hinge":
+            return 9.0
+        (px, _, pz), dx, dz = p["pivot"], t["at"][0] - p["pivot"][0], t["at"][2] - p["pivot"][2]
+        dx, dz = (np.sign(dx), 0.0) if abs(dx) > abs(dz) else (0.0, np.sign(dz))
+        a = p["from"] + (p["to"] - p["from"]) * self.open.get(name, 0.0)
+        w = np.array([dx * math.cos(a) + dz * math.sin(a), dz * math.cos(a) - dx * math.sin(a)])
+        d = np.array(life.body.place_and_heading[:2]) - [px, pz]
+        return float(np.hypot(*(d - w * np.clip(d @ w, 0, t["size"][0]))))
+
+    def walk(self, life):
+        """plays the page: a door goes where it is told to in its time"""
+        going, least, passed = {}, 9.0, set()
+        self.open = {}
+        for _ in range(int(90 / DT)):
+            seen = len(life.news)
+            life.moment()
+            for _, m in life.news[seen:]:
+                if m["t"] == "part" and m["part"] == "leaf":
+                    going[m["thing"]] = m["to"], abs(m["to"] - self.open.get(m["thing"], 0.0)) * DT / (m["seconds"] or 0.6)
+            for name, (to, step) in going.items():
+                now = self.open.get(name, 0.0)
+                self.open[name] = now + min(step, max(-step, to - now))
+                if (far := self.leaf(life, name)) < 0.6:
+                    least = min(least, far)
+                    passed.add(name)
+            if life.idle():
+                return least, passed
+        self.fail("it does not arrive")
+
+    def test_they_open_in_time(self):
+        """on every way between the rooms, in both directions, no door hits whoever goes through it"""
+        flat = Flat(HOME / "flat.json")
+        stands = {u["room"]: u["stand"][:2] for u in flat.uses if not u.get("step")}
+        opened = set()
+        for a in stands.values():
+            for b in stands.values():
+                if a is b:
+                    continue
+                life = Life()
+                life.body.place(*life.flat.near(a), 0.0)
+                life.r.walk(b)
+                least, passed = self.walk(life)
+                opened |= passed
+                self.assertGreater(least, 0.2, (a, b))
+                self.assertLess(math.dist(life.body.place_and_heading[:2], life.flat.near(b)), 0.05)
+        self.assertEqual(opened, {"door_bath", "door_bedroom", "door_study"})
+
+    def test_beside_the_arc(self):
+        flat = Flat(HOME / "flat.json")
+        both = 0
+        for t in flat.things.values():
+            for u in t["uses"]:
+                if not any(a[:2] == [t["id"], "leaf"] for a in u.get("acts", ())) or not flat.swings(t["id"], u["stand"][:2]):
+                    continue
+                (px, pz), wide = flat.swings(t["id"], u["stand"][:2])
+                p = flat.aside(t["id"], u["stand"][:2])
+                self.assertTrue(flat.is_free(p) and math.hypot(p[0] - px, p[1] - pz) > wide + 0.2)
+                both += 1
+        self.assertGreater(both, 0)
+        self.assertIsNone(flat.swings("sofa", (0, 0)))
+
+
+class Disturbed(unittest.TestCase):
+    def test_something_else(self):
+        """whoever sits gets up first; whoever only walks turns round at once"""
+        life = Life()
+        life.r.use("sofa", "sit")
+        life.until(lambda: life.phase() == "loop")
+        life.r.use("worktop_e", "cook")
+        self.assertIsNotNone(life.until(lambda: life.r.errand and life.r.errand.use["thing"] == "worktop_e"))
+        self.assertEqual(life.told("act"), ["in", "loop", "out"])
+        self.assertEqual(life.phase(), "go")
+        life.r.walk(life.flat.start[:2])
+        life.moment()
+        self.assertIsNone(life.r.errand.use)
+
+    def test_a_push(self):
+        """what was going on comes to its end: the tap is turned off"""
+        life = Life()
+        u = next(u for u in life.flat.uses if {a[2] for a in u.get("acts", ())} >= {"in", "out"} and not u.get("seat") and not u.get("step"))
+        life.r.use(u["thing"], u["do"])
+        life.until(lambda: life.phase() == "loop")
+        life.body.push(0.1)
+        life.until(life.idle, 5)
+        self.assertEqual(life.told("act"), ["in", "loop", "out"])
+        self.assertEqual(life.told("doing")[-1], None)
+
+    def test_out_of_the_furniture(self):
+        life = Life()
+        t = life.flat.things["dining_table"]
+        life.body.place(t["at"][0], t["at"][2], 0)
+        self.assertFalse(life.flat.is_free(life.body.place_and_heading[:2]))
+        life.r.held = True
+        self.assertIsNone(life.until(lambda: life.r.errand, 4))  # not while somebody holds them
+        life.r.held = False
+        life.until(lambda: life.r.errand, 4)
+        life.until(life.idle, 10)
+        self.assertTrue(life.flat.is_free(life.body.place_and_heading[:2]))
+
+    def test_movements_that_are_late_or_missing(self):
+        life = Life()
+        life.r.load = lambda wish: movement(wish) if life.time > 20 else LATER
+        life.r.use("sofa", "sit")
+        self.assertIsNone(life.until(lambda: life.phase() == "in", 19))
+        self.assertIsNotNone(life.until(lambda: life.phase() == "in", 3))
+        life.r.stop()
+        life.until(life.idle)
+        life.r.load = lambda wish: None
+        life.r.use("armchair", "sit")
+        self.assertIsNotNone(life.until(life.idle, 30))
+        self.assertIn("is not there", life.told("note", "text")[-1])
+
+    def test_what_stands_around(self):
+        """boxes are seen from the floor under the feet, and what one sits on does not count"""
+        life = Life()
+        life.r.use("sofa", "sit")
+        life.until(lambda: life.phase() == "loop")
+        life.r.surround()
+        x, z, _ = life.body.place_and_heading
+        most, few = (len(life.flat.boxes((x, z), 2.2, True, without)) for without in ((), ("sofa",)))
+        self.assertLess(few, most)
+        self.assertEqual(life.body.things.shape, (few, 7))
+        life.r.lift = 0.1
+        self.assertAlmostEqual(float((life.flat.boxes((x, z), 2.2)[:, 1] - life.r.around((x, z))[:, 1]).max()), 0.1)
+
+
+class Alone(unittest.TestCase):
+    def test_a_day(self):
+        """half an hour alone: many different things, none that nobody has a movement for, no shower"""
+        life = Life(seed=4, missing=[("sofa", "sit")])
+        life.r.live(True)
+        self.assertIsNone(life.until(lambda: not life.idle(), 5.5))
+        life.until(lambda: False, 1800)
+        done = [(m["thing"], m["what"]) for _, m in life.news if m["t"] == "doing" and m["phase"] in ("loop", "once")]
+        self.assertGreater(len(set(done)), 15)
+        self.assertFalse([a for a, b in zip(done, done[1:]) if a == b])
+        self.assertNotIn(("sofa", "sit"), done)
+        self.assertFalse([d for d in done if life.flat.use(*d).get("step")])
+        life.r.live(False)
+        self.assertIsNotNone(life.until(life.idle))
+        self.assertIsNone(life.until(lambda: not life.idle(), 60))
+
+    def test_the_same_day_again(self):
+        days = []
+        for _ in range(2):
+            life = Life(seed=11)
+            life.r.evening = True
+            life.r.live(True)
+            life.until(lambda life=life: False, 200)
+            days.append([(round(t, 2), m) for t, m in life.news])
+        self.assertEqual(*days)
+
+    def test_sleep(self):
+        life = Life()
+        u = next(u for u in life.flat.uses if u["clip"] == "bed_sleep")
+        life.r.use(u["thing"], u["do"])
+        life.until(lambda: life.phase() == "loop")
+        self.assertAlmostEqual(life.until(lambda: life.r.asleep, 10), 4.0, delta=0.1)
+        life.r.touched()
+        life.moment()
+        self.assertFalse(life.r.asleep)
+        self.assertEqual(life.told("asleep", "on"), [True, False])
+
+
+if __name__ == "__main__":
+    unittest.main()
