@@ -17,6 +17,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 - [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 93 things, 159 uses
 - [x] Lamps, doors, windows, curtains, drawers, cupboards, oven, fridge, television and taps that work, and water that flows and fills the bath
 - [x] Beds, sofas, blankets and cushions that give way; a blanket opens for whoever lies down and covers them, and a cushion comes under the head
+- [x] An eye that goes round somebody, stays in the rooms, sees what they do, and looks down at whoever lies on the floor
 - [x] Boxes to bump into for whatever is heavy or stands on the floor, the trunks of the small trees too; leaves, curtains and cushions give way
 - [x] Every thing says how it is used: where one stands and sits, which movement belongs to it, what moves meanwhile
 - [x] A simple file format and the tools for your own rooms, with a small second home as an example
@@ -69,6 +70,7 @@ boxes = flat.boxes(near=cook["stand"][:2])  # x, y, z, width, height, depth, ang
 python -m unittest discover python/tests     # ways, boxes, uses, mesh
 node --test tests/ways.test.mjs              # the page and Python find the same ways
 node --test tests/lying.test.mjs             # blanket and cushion of somebody who lies down
+node --test tests/eye.test.mjs               # what a visitor sees, also of twenty recorded falls
 npm install playwright && npx playwright install chromium
 node tests/page.js                           # uses the flat in a browser
 ```

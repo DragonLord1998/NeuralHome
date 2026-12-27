@@ -9,6 +9,7 @@
   },
   "modules": {
     "home": "src/home.js",
+    "eye": "src/eye.js",
     "person": "src/person.js",
     "math": "src/math.js"
   },

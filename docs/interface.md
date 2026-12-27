@@ -72,3 +72,31 @@ home.drawClear(pass);
 - `home.carry('mug', matrix)` shows something that is held: `home.carriable` lists small things that lie nowhere, and every thing of the plan can be carried too. `matrix`: 12 numbers, three rows, from the frame of the thing to the room. `home.carry(name, null)` puts it back.
 - `home.grab(from, direction)` takes hold of a blanket: `{ move(from, direction), drop() }`, or `null`.
 - `home.outside = [x, y, z]`: the camera looks at the home from outside, as at a model, and this is its middle. Walls and lamps in the way are left out. `null` ends it.
+
+## The eye of a visitor
+
+`src/eye.js` goes round whoever is there, stays inside the rooms, and finds by itself a place from which it sees them well: when they begin something, when furniture or a door hides them, and from above when they fall. A visitor can turn it at any time. The home does not need it, any other `view` will do.
+
+```js
+import { Eye } from './src/eye.js';
+
+const eye = new Eye(home, width / height);
+
+// once a picture
+home.person(places); // the roles hips, head, chest, thigh_l, thigh_r, shin_l, shin_r, foot_l and foot_r, as far as there are
+eye.step(dt, low); // low: they fall, lie on the floor or get up
+const { matrix, eye: from } = eye.view(width / height);
+home.prepare(encoder, { dt, view: matrix });
+```
+
+| | |
+|---|---|
+| `eye.watch(thing, action, phase)` | what they do now, with the words of `home.phase`. In `'in'` and `'once'` it goes to a place from which it will see that. Any other phase: they are on the way, or do nothing |
+| `eye.turn(dx, dy)` | the visitor turns it, in radians. It stays like that until they are hidden or begin something new |
+| `eye.closer(k)` | k times as close. From further than 6.5 m the home is seen from outside, like a model; `home.outside` is set for that |
+| `eye.leave(on)` | outside or in again; `eye.left = (on) => {}` hears of it |
+| `eye.asideTo`, `eye.upTo` | the part of the picture that something of the page covers, at the side and from below: 0.27 for a sheet over the lower quarter. Whoever is there stands in the middle of the rest |
+| `eye.view(aspect)` | `{ matrix, eye, ahead, right, above, high }`: the matrix for `home.prepare`, where it is, and its axes. `Eye.ray(view, x, y)` is the way into the picture at a point, x and y from -1 to 1, for `home.pick` |
+| `eye.enter(home)` | into another home |
+
+While somebody lies on the floor the eye is 1.2 to 1.6 m high. When they fall it keeps its height and rises from there, also when they roll against a wall. Only where there is no room above them on the side a visitor has just turned it to, for example in a curtain, it is lower for up to a second.
