@@ -7,8 +7,8 @@ from layouts.kit import *
 
 SHIFT = (6.2, 5.5)  # what is subtracted from u, v
 SPREAD = 6.5  # metres: every place in the files lies between -SPREAD and SPREAD
-START = (6.25, 5.55)  # where a visitor stands first, and which way they look
-START_TURN = EAST
+START = (8.10, 7.20)  # where a visitor stands first, and which way they look
+START_TURN = -2.25
 OUTDOOR = ("balcony",)
 
 # id, name, box in the plan

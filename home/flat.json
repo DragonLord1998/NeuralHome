@@ -3,7 +3,7 @@
 "walk":"bit iz*nx+ix, lowest bit of a byte first; 1 = the middle of the cell is free for the radius given, doors open","boxes":"[x, y, z, w, h, d, angle, rounding]: boxes for collisions; w lies across the angle, d along it"},
 "mesh":"flat.bin",
 "ceiling":2.6,
-"start":[0.05,0.05,1.5708],
+"start":[1.9,1.7,-2.25],
 "first":{"door_bath.leaf":1,"door_bedroom.leaf":1,"door_study.leaf":1,"lamp_bath.light":1,"lamp_entrance.light":1},
 "rooms":[
 {"id":"hall","name":"Living room","box":[-2.8,-2.5,2.8,2.5],"lights":["dining_lamp","floor_lamp","fan"],"window":0},

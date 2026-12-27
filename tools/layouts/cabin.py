@@ -1,6 +1,6 @@
 """A small second home to copy from: one room, 3.6 x 3.0 m, with a window, a door, a bed, a desk and two lamps.
 
-    python tools/make.py cabin        works on an ordinary processor in some minutes; then open index.html?home=cabin
+    python tools/make.py cabin --rays 64        works on an ordinary processor in some minutes; then open index.html?home=cabin
 
 The furniture is the flat's own; `look` and the kind say which piece is drawn (meshes.py)."""
 

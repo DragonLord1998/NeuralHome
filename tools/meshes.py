@@ -110,6 +110,8 @@ def main(to):
     t0 = time.time()
     out, groups, at = {k: [] for k in "v n uv c f m g flag flat".split()}, [], 0
     for room, thing, part, s in makers():
+        if not s.pieces:  # a home without wide openings has no frames for them
+            continue
         g = len(groups)
         groups.append((room, thing, part))
         for p in s.pieces:

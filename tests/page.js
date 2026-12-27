@@ -194,9 +194,27 @@ const check = (name, ok, more = '') => {
       out.light = sum(day) > 0.3 && sum(night) < sum(day) / 3 && Math.abs(Math.hypot(...day.to) - 1) < 1e-6;
       home.evening(false);
       T.pass(5);
+      // a blanket is pulled, and small things are held up
+      T.at([-3.3, 1.6], [-4.7, 0.6, 1.0]);
+      T.pass(1);
+      const { eye, ahead } = demo.camera,
+        cloth = home.blankets.find((b) => b.id === 'bed'),
+        lay = cloth.p.slice(),
+        g = home.grab(eye, ahead);
+      for (let i = 0; i < 20; i++) (g.move(eye, [ahead[0], ahead[1] + 0.02 * i, ahead[2]]), home.step(1 / 30), demo.draw(1 / 30));
+      out.pulled = Math.max(...cloth.p.map((v, i) => Math.abs(v - lay[i]))) > 0.15;
+      g.drop();
+      const free = T.picture(),
+        front = eye.map((v, i) => v + ahead[i] * 0.5);
+      out.carried = home.carriable.length > 5;
+      for (const name of [...home.carriable, 'duck']) {
+        home.carry(name, [1, 0, 0, front[0], 0, 1, 0, front[1], 0, 0, 1, front[2]]);
+        if (!(T.differ(free, T.picture()) > 0.02)) out.carried = name;
+        home.carry(name, null);
+      }
       return out;
     });
-    for (const [k, v] of Object.entries(more)) check(k, v);
+    for (const [k, v] of Object.entries(more)) check(k, v === true, v === true ? '' : String(v));
     console.log('     ' + Object.keys(more).join(', '));
 
     // ---- by mouse, finger and keys ----
@@ -353,6 +371,28 @@ const check = (name, ok, more = '') => {
       return [(performance.now() - t) / 60, [info?.vendor, info?.architecture, info?.description].filter(Boolean).join(' ')];
     });
     console.log(`     a picture of the living room (960 x 600, four times smoothed) takes ${speed[0].toFixed(1)} ms on ${speed[1]}`);
+    // ---- the second home, with one room and two lamps ----
+    await page.goto(page.url() + '?home=cabin');
+    await page.waitForFunction(() => window.demo || document.querySelector('.wrong'), null, { timeout: 60000 });
+    const cabin = await page.evaluate(async () => {
+      const { home, camera, draw, hold, device } = demo;
+      hold(true);
+      for (let i = 0; i < 20; i++) draw(0.1);
+      const day = home.lightAt([0, 1.2, 0]);
+      for (const [thing, part] of [...home.plan.things.flatMap((t) => t.parts.map((p) => [t.id, p.id]))]) home.set(thing, part, 1);
+      for (let i = 0; i < 60; i++) draw(0.1);
+      await device.queue.onSubmittedWorkDone();
+      const open = home.plan.things.flatMap((t) => t.parts.map((p) => home.at(t.id, p.id))),
+        way = home.ways.way([camera.x, camera.z], home.things.desk_chair.uses[0].stand);
+      return {
+        room: home.roomOf(camera.eye),
+        open: open.length > 5 && open.every((v) => Math.abs(v - 1) < 0.01),
+        way: way?.length > 1,
+        light: day.around[1] > 0.05,
+      };
+    });
+    check('the cabin', cabin.room === 'cabin' && cabin.open && cabin.way && cabin.light, JSON.stringify(cabin));
+    await shoot('cabin');
     check('no errors and no warnings', !wrong.length, [...new Set(wrong)].slice(0, 6).join('\n'));
   } catch (e) {
     check('the test runs to its end', false, `${e.message}\n${wrong.slice(0, 6).join('\n')}`);

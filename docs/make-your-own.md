@@ -1,12 +1,14 @@
 # Make your own home
 
-A home begins as a **layout**: a Python file in `tools/layouts` with rooms, walls, openings, things and what can be done with them, in metres, as on an architect's drawing. `layouts/cabin.py` is a complete one with a single room (130 lines); `layouts/flat.py` is the two-bedroom flat; `layouts/kit.py` explains the words they are written in.
+A home begins as a **layout**: a Python file in `tools/layouts` with rooms, walls, openings, things and what can be done with them, in metres, as on an architect's drawing. `layouts/cabin.py` is a complete one with a single room (140 lines); `layouts/flat.py` is the two-bedroom flat; `layouts/kit.py` explains the words they are written in.
 
 ```
 pip install numpy scipy numba warp-lang pillow
-python tools/make.py cabin
+python tools/make.py cabin --rays 64
 python serve.py          # then open http://localhost:8000/?home=cabin
 ```
+
+This is how the cabin in `home` was made; without a graphics card by NVIDIA it took 12 minutes on a laptop with an Intel Core i3-8130U that was busy with other work (7 minutes of processor time). 512 rays, the usual number, leave less grain and take longer.
 
 ## Your own room
 

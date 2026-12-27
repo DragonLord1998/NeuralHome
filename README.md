@@ -56,7 +56,7 @@ boxes = flat.boxes(near=cook["stand"][:2])  # x, y, z, width, height, depth, ang
 
 ## Make your own room
 
-`python tools/make.py cabin` builds the small home from its layout, a Python file of 130 lines. [docs/make-your-own.md](docs/make-your-own.md) shows how to go on from there, [docs/format.md](docs/format.md) explains the files. The light is worked out beforehand, by day and for every lamp on its own; that takes a graphics card by NVIDIA for a whole flat, and an ordinary processor for one room.
+`python tools/make.py cabin --rays 64` builds the small home from its layout, a Python file of 130 lines. [docs/make-your-own.md](docs/make-your-own.md) shows how to go on from there, [docs/format.md](docs/format.md) explains the files. The light is worked out beforehand, by day and for every lamp on its own; that takes a graphics card by NVIDIA for a whole flat, and an ordinary processor for one room.
 
 ## Tests
 
@@ -74,7 +74,7 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 | To load | 5.5 MB for the flat and 5.9 MB of pictures |
 | Until the page can be used, files on the same computer | 3 to 4 s |
 | A picture of the living room, 960 x 600, smoothed four times | 14 ms |
-| Page test | 55 checks, 27 s |
+| Page test | 58 checks, about half a minute |
 | Python tests | 7 tests, about a minute; every way between all places where something is used |
 
 ## Still open

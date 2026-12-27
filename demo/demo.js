@@ -198,10 +198,13 @@ async function start() {
   // everything that can be used in this room, also for those who use neither mouse nor finger
   function list() {
     if ($('things').hidden) return;
-    const here = home.plan.things.filter((t) => (camera.outside || t.room === room) && t.parts.length && t.kind !== 'chair'),
+    const seen = new Set(),
+      // both curtains of a room and both wings of a window go together: one of them is enough
+      once = (t) => t.kind !== 'curtain' || (!seen.has(t.room) && seen.add(t.room)),
+      here = home.plan.things.filter((t) => (camera.outside || t.room === room) && t.parts.length && t.kind !== 'chair' && once(t)),
       had = document.activeElement?.dataset?.key;
     const rows = here.flatMap((t) =>
-      t.parts.map((p) => {
+      t.parts.slice(0, t.kind === 'window' ? 1 : 9).map((p) => {
         const row = document.createElement('div'),
           name = document.createElement('span'),
           button = document.createElement('button');

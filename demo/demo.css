@@ -72,6 +72,7 @@ button {
   border-radius: 10px;
   font: inherit;
   color: var(--ink);
+  white-space: nowrap;
   cursor: pointer;
 }
 button:hover {
@@ -90,6 +91,7 @@ button[aria-expanded='true'] {
   position: fixed;
   left: 50%;
   bottom: max(20px, env(safe-area-inset-bottom));
+  width: max-content;
   max-width: calc(100% - 32px);
   margin: 0;
   padding: 9px 16px;
@@ -140,6 +142,7 @@ progress {
   min-height: 34px;
   padding: 0 10px;
   background: none;
+  box-shadow: none;
   color: var(--accent);
   font-weight: 600;
   text-align: right;
@@ -151,12 +154,20 @@ progress {
   color: var(--soft);
 }
 @media (max-width: 520px) {
+  header {
+    gap: 6px;
+  }
+  nav {
+    gap: 4px;
+  }
+  h1,
   nav button {
-    padding: 0 10px;
+    padding-inline: 9px;
+    font-size: 14px;
   }
   #things {
     top: auto;
-    bottom: 76px;
+    bottom: 92px;
     max-height: 45%;
   }
 }

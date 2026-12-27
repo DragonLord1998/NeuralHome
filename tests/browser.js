@@ -5,7 +5,7 @@ const { spawn } = require('node:child_process'),
   path = require('node:path'),
   { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 
-exports.open = async (width = 960, height = 600) => {
+exports.open = async (width = 960, height = 600, query = '') => {
   const server = spawn(process.env.PYTHON || 'python3', [path.join(__dirname, '..', 'serve.py'), '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
   const address = await new Promise((done, fail) => {
     server.stdout.on('data', (d) => done(String(d).match(/http:\S+/)[0]));
@@ -20,7 +20,7 @@ exports.open = async (width = 960, height = 600) => {
     wrong = [];
   page.on('pageerror', (e) => wrong.push(e.message));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && wrong.push(m.text()));
-  await page.goto(address);
+  await page.goto(address + query);
   await page.waitForFunction(() => window.demo || document.querySelector('.wrong'), null, { timeout: 90000 });
   const close = async () => {
     await browser.close();
