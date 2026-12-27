@@ -21,6 +21,7 @@ CLOSE, TURNED = 0.06, 0.15  # metres and radians: near enough to its place to be
 WIDE, DOWN = 1.3, 0.12  # metres: a bed for two, and how far below its cushions the head comes to lie
 BESIDE = 0.6  # metres: further than this from the usual place a movement does not begin
 HAND = 0.5  # so far into the movement of taking something the hand is at it
+REACHES, LETS_GO = 0.5, 0.4  # seconds before a hand has quite come, and after it begins to leave: the thing is in it, and is out of it again
 STEPS = (1.3, 2.7)  # seconds in which the floor rises while one steps over the edge of the bath
 GLIDE = 1.0  # seconds in which a chair goes to the table and back
 
@@ -48,6 +49,7 @@ class Errand:
         self.leaving = False  # somebody wants something else
         self.sits = False  # it cannot walk away at once
         self.phase, self.holds = None, None
+        self.tool = None  # what they take in the hand for this movement alone
         self.run = self.story()
 
     # ---- the story ----
@@ -79,8 +81,7 @@ class Errand:
             else:
                 u = dict(u, stand=(yield from self.fitting(u["stand"], moves["main"])))
                 yield from self.go(u["stand"], on=True)
-                if name and "take" not in moves:  # it lies there, and is in the hand while it is used
-                    self.hold(name)
+                self.tool = name if "take" not in moves else None
                 yield from self.main(u, moves["main"])
             if "take" in moves and not self.leaving:
                 yield from self.go(u["fetch"], on=True)
@@ -307,9 +308,14 @@ class Errand:
         parts, fps, t, spent = m.parts, m.fps, 0.0, 0.0
         if any(a[2] == "once" for a in u.get("acts", ())):
             r.act(thing, do, "once")
+        lies = self.tool in r.flat.things  # it stands there and is taken when the hand has come; a pen comes out of a pocket
         if "loop" not in parts:
             self.say("once")
+            touch = (m.about.get("touch") or [{}])[0]
+            a, b = touch.get("start", 0.0) if do == "take" else 0.0, m.seconds if do == "take" else touch.get("end", m.seconds)
             while e.now is now:
+                if self.tool:
+                    self.hold(self.tool if a <= now.t <= b else None)
                 yield from self.watch(now, t)
                 t += r.dt
             return
@@ -321,10 +327,14 @@ class Errand:
         out = False
         try:
             while now.t < a and not (now.leaving and self.leaving):
+                if self.tool and (not lies or now.t > a - REACHES):
+                    self.hold(self.tool)
                 yield from self.watch(now, t)
                 t += r.dt
                 if self.leaving and not u.get("seat") and now.t < 0.6:
                     now.leaving = True
+            if self.tool:
+                self.hold(self.tool)
             self.say("loop")
             r.act(thing, do, "loop")
             if table:
@@ -343,6 +353,8 @@ class Errand:
             while e.now is now:
                 if now.t < b:  # nobody waits for the end of a long round
                     now.t = min(b, now.t + HURRY * r.dt)
+                if self.tool and lies and now.t > b + LETS_GO:
+                    self.hold(None)
                 yield from self.watch(now, 9.0)
         finally:
             if not out:

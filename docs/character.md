@@ -30,6 +30,23 @@ while True:
 
 After a push nobody has to do anything: tap and shower are turned off, whoever stands in the bath climbs out, and whoever stands in a table steps out of it.
 
+## What is in the hand
+
+`Held` puts things into the hand and closes the fingers round them, for any character whose fingers are bones. The plan says how each thing is held (`grips` in [format.md](format.md)).
+
+```python
+from neuralhome import Held
+
+held = Held(flat, character)
+turns, places, shown = held.step(1 / 30, *resident.holding, turns, places)
+```
+
+Say it last, after everything else that moves the hands: `turns` and `places` come back with closed fingers, and for a broom, a box or an open book with both hands at it. `shown` is `None` or what `home.carry` needs in the page: `name`, `matrix`, `open`. A thing glides from its place into the hand and back in a third of a second. `character` has `roles` (names of the bones: `head`, `hips`, `upper_arm_r`, `forearm_r`, `hand_r`, `index_1_r` and so on), `parent`, `joints` (places in the common pose: upright, arms level to the sides, palms down) and `height`.
+
+## Water without a page
+
+`Water(flat)` says the same as `home.water()` in the page, see [interface.md](interface.md): `water.step(dt, resident.parts, places)`, then `water.now()`.
+
 ## What it tells
 
 `tell` is called with names and values, ready to be sent to a page as they are:

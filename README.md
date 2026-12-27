@@ -14,7 +14,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 
 ## What works
 
-- [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 93 things, 159 uses
+- [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 94 things, 159 uses
 - [x] Lamps, doors, windows, curtains, drawers, cupboards, oven, fridge, television and taps that work, and water that flows and fills the bath
 - [x] Beds, sofas, blankets and cushions that give way; a blanket opens for whoever lies down and covers them, and a cushion comes under the head
 - [x] An eye that goes round somebody, stays in the rooms, sees what they do, and looks down at whoever lies on the floor
@@ -22,6 +22,8 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 - [x] Every thing says how it is used: where one stands and sits, which movement belongs to it, what moves meanwhile
 - [x] A simple file format and the tools for your own rooms, with a small second home as an example
 - [x] Somebody who lives there: walks to a thing through doors that open in time, uses it, gets up again, and finds something to do when left alone (Python, for any character)
+- [x] Cup, book, phone, towel, broom and 16 other things lie in the hand that holds them, and the fingers close round them (Python, for any character with fingers)
+- [x] Water as others can use it: where it runs, how warm, how high it stands; a stream ends at a hand, the bath rises when somebody gets in
 - [ ] A character that uses all of it. That happens in [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio)
 
 ## Use it in your own page
@@ -72,7 +74,7 @@ resident.live(True)  # left alone, does what there is to do
 resident.step(1 / 30)  # in every moment, before the character's own step
 ```
 
-[docs/character.md](docs/character.md) lists the few things the character has to offer. The `Engine` of [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) does; none of it is imported here.
+`Held` puts what they use into their hands, `Water` says where water runs for those who have no page. [docs/character.md](docs/character.md) shows both, and lists the few things the character has to offer. The `Engine` of [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) does; none of it is imported here.
 
 ## Make your own room
 
@@ -81,13 +83,16 @@ resident.step(1 / 30)  # in every moment, before the character's own step
 ## Tests
 
 ```
-python -m unittest discover python/tests     # ways, boxes, uses, mesh, and somebody who uses everything
+python -m unittest discover python/tests     # ways, boxes, uses, mesh, somebody who uses everything, and things in recorded hands
 node --test tests/ways.test.mjs              # the page and Python find the same ways
 node --test tests/lying.test.mjs             # blanket and cushion of somebody who lies down
 node --test tests/eye.test.mjs               # what a visitor sees, also of twenty recorded falls
+node --test tests/water.test.mjs             # streams, bath and towel; Python says the same
 npm install playwright && npx playwright install chromium
 node tests/page.js                           # uses the flat in a browser
 ```
+
+The tests in JavaScript call Python too. `PYTHON` says which one, if it is not `python3`; it needs NumPy, SciPy and Numba.
 
 Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, Chromium 1260 of Playwright, Linux):
 
@@ -96,8 +101,8 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 | To load | 5.5 MB for the flat and 5.9 MB of pictures |
 | Until the page can be used, files on the same computer | 3 to 4 s |
 | A picture of the living room, 960 x 600, smoothed four times | 14 ms |
-| Page test | 58 checks, about half a minute |
-| Python tests | 25 tests, 52 s of processor time; every way between all places where something is used |
+| Page test | 63 checks, 47 s |
+| Python tests | 34 tests, 70 s of processor time; every way between all places where something is used |
 
 ## Still open
 

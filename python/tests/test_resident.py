@@ -129,6 +129,21 @@ class Uses(unittest.TestCase):
         life.until(life.idle)
         self.assertEqual(life.told("after", "thing"), [u["thing"]])
 
+    def test_it_is_in_the_hand_only_while_it_is_used(self):
+        """a cup stays on the table until the hand has come, and is back there before the hand leaves"""
+        life = Life()
+        u = next(u for u in life.flat.uses if u.get("holds") in life.flat.things and not u.get("fetch") and u["clip"] not in life.once)
+        life.r.use(u["thing"], u["do"])
+        self.assertEqual(life.r.holding, (None, None))
+        life.until(lambda: life.phase() == "in")
+        life.until(lambda: life.r.holding[0])
+        self.assertTrue(1.4 < life.body.now.t < 1.7, "half a second before the hand is there")
+        self.assertEqual(life.r.holding, (u["holds"], u["clip"]))
+        life.r.stop()
+        life.until(lambda: life.phase() == "out")
+        life.until(lambda: not life.r.holding[0])
+        self.assertTrue(life.body.now and 4.3 < life.body.now.t < 4.6)
+
     def test_over_the_edge_of_the_bath(self):
         life, high = Life(), []
         life.r.use("bathtub", "shower")

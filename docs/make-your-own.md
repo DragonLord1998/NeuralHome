@@ -35,6 +35,10 @@ This is how the cabin in `home` was made; without a graphics card by NVIDIA it t
 
 Write a function that takes the thing (`t["size"]`: width, height, depth) and returns `{"": shape}`; parts that move come beside it under the name they have in the layout, drawn closed: `{"": body, "door": door}`. The front looks to +z, the foot is at y = 0. Add it to `LOOKS` in `meshes.py`. The functions in `shapes.py` do most of the work; `furnish_kitchen.fridge` is a good one to read first.
 
+## Something to hold
+
+A thing with `holds` in one of its uses needs a grip, or it hangs in the hand anyhow: a line in `layouts/grips.py`, the same for every home. [format.md](format.md) explains the words. `python/tests/test_held.py` puts each thing into recorded hands and says how many millimetres every finger is away from it, or inside of it.
+
 ## Limits of the page
 
 One home can have 12 lamps (4 matter in one room), 8 windows, 4 taps, one shower and one bath, 65,536 points in one part, and has to fit between -`SPREAD` and `SPREAD` metres.

@@ -213,6 +213,14 @@ class Resident:
             self.tell(t="asleep", on=asleep)
 
     # ---- what they could bump into ----
+    @property
+    def holding(self):
+        """what is in their hands, and the movement it is held for, or None on the way there: for Held.step"""
+        e = self.errand
+        if not e or not e.holds:
+            return None, None
+        return e.holds, e.use["clip"] if e.phase in ("in", "loop", "out", "once") else None
+
     def around(self, at, without=()):
         """boxes close to (x, z), as seen from the floor under their feet: rows of x, y, z, width, height, depth, angle"""
         return self.flat.boxes(at[:2], REACH, True, without)[:, :7] - [0, self.lift, 0, 0, 0, 0, 0]
