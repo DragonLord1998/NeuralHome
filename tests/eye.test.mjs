@@ -5,11 +5,14 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Eye, using } from '../src/eye.js';
+import { norm, perspective } from '../src/math.js';
+import { open as whole } from './home.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)),
   MOMENT = 1 / 30,
   WIDE = 1366 / 1024,
-  PHONE = 390 / 844;
+  PHONE = 390 / 844,
+  LYING = JSON.parse(readFileSync(`${root}tests/lying.json`)); // where both example characters have their heads when they lie
 
 // as much of a home as the eye asks for
 function open(name = 'flat') {
@@ -58,6 +61,148 @@ for (const [name, aspect, how] of [
     const others = poor.filter((p) => !p.startsWith('bathtub'));
     assert.ok(others.length <= 0.01 * many, `${others.length} of ${many}: ${[...new Set(others)]}`);
   });
+
+// somebody uses a thing, and the eye has had time to look for a place: the picture, and whoever is in it
+function watching(home, thing, u, aspect, body = {}, turn = 0.6) {
+  const eye = new Eye(home, aspect),
+    parts = using(u),
+    [head, hips, ...rest] = parts.map(([p]) => p),
+    names = ['shin_l', 'shin_r', 'foot_l', 'foot_r'],
+    front = (u.seat0 || u.seat || [0, 0, 0, u.stand[2]])[3] + (u.lie ? Math.PI : 0), // with `lie` the angle is the way from feet to head
+    thigh = (d) => [hips[0] + Math.cos(front) * d, hips[1], hips[2] - Math.sin(front) * d];
+  eye.view(aspect);
+  eye.at = [u.stand[0], 0.95, u.stand[1]];
+  eye.yaw = u.stand[2] + turn;
+  home.places = { head, hips, thigh_l: thigh(0.09), thigh_r: thigh(-0.09), ...Object.fromEntries(names.map((n, k) => [n, rest[k]])), ...body };
+  eye.watch(thing, u.do, 'in');
+  for (let t = 0; t < 4; t += MOMENT) eye.step(MOMENT);
+  return { eye, v: eye.view(aspect), places: home.places };
+}
+// where a place is in the picture: x and y from -1 to 1
+const seen = (v, p) => {
+  const way = p.map((c, i) => c - v.eye[i]),
+    [x, y, z] = [v.right, v.above, v.ahead].map((a) => a[0] * way[0] + a[1] * way[1] + a[2] * way[2]);
+  return z > 0.05 ? [x / z / v.high / v.aspect, y / z / v.high] : [9, 9];
+};
+
+for (const [aspect, how] of [
+  [1180 / 820, 'in a wide picture'],
+  [820 / 1180, 'in an upright picture'],
+  [PHONE, 'on a phone'],
+])
+  test(`${how} the face of whoever uses something is always in it, with room above`, () => {
+    for (const name of ['flat', 'cabin']) {
+      const home = open(name);
+      for (const t of home.plan.things) {
+        for (const u of t.uses) {
+          const { v, places } = watching(home, t.id, u, aspect),
+            { head, hips } = places,
+            long = Math.hypot(...head.map((c, i) => c - hips[i])),
+            above = head.map((c, i) => c + ((c - hips[i]) / long) * 0.25);
+          for (const p of [head, above]) {
+            const [x, y] = seen(v, p);
+            assert.ok(Math.abs(x) < 0.97 && y < 0.97 && y > -0.85, `${name}, ${t.id} ${u.do}: ${x.toFixed(2)} ${y.toFixed(2)}`);
+          }
+        }
+      }
+    }
+  });
+
+for (const [aspect, how] of [
+  [1180 / 820, 'in a wide picture'],
+  [820 / 1180, 'in an upright picture'],
+  [PHONE, 'on a phone'],
+])
+  test(`${how} both characters are seen in the bath from above the head to the knees, wherever the eye was before`, () => {
+    for (const [who, { head }] of Object.entries(LYING.bath_lie)) {
+      for (let turn = 0; turn < 6; turn += 0.8) {
+        const home = open(),
+          use = home.things.bathtub.uses.find((u) => u.do === 'bathe'),
+          [x, y, z, a] = use.seat,
+          // lying.py measured from the hips, looking the other way
+          real = [x - head[2] * Math.sin(a), y + head[1], z - head[2] * Math.cos(a)],
+          { v, places } = watching(home, 'bathtub', use, aspect, { head: real }, turn),
+          points = { ...places, above: [real[0], real[1] + 0.22, real[2]] };
+        for (const n of ['above', 'head', 'hips', 'shin_l', 'shin_r']) {
+          const [x, y] = seen(v, points[n]);
+          assert.ok(Math.abs(x) < 0.97 && Math.abs(y) < 0.97, `${who}, ${turn.toFixed(1)}, ${n}: ${x.toFixed(2)} ${y.toFixed(2)}`);
+        }
+        assert.ok(v.eye[1] > 1.3, `${who}, ${turn.toFixed(1)}: it looks over the edge, not along the legs, ${v.eye[1].toFixed(2)} m`);
+      }
+    }
+  });
+
+test('nothing stands large in front of whoever eats', () => {
+  const home = open();
+  for (const aspect of [1180 / 820, 820 / 1180, PHONE]) {
+    for (const t of home.plan.things.filter((t) => t.uses.some((u) => u.clip === 'chair_eat'))) {
+      for (let turn = 0; turn < 6; turn += 0.52) {
+        const use = t.uses.find((u) => u.clip === 'chair_eat'),
+          { eye, v, places } = watching(home, t.id, use, aspect, {}, turn),
+          near = 0.4 * Math.hypot(...places.hips.map((c, i) => c - v.eye[i])),
+          boxes = eye.around(eye.at);
+        let large = 0; // of a hundred points of the picture
+        for (let x = -0.9; x < 1; x += 0.2) for (let y = -0.9; y < 1; y += 0.2) large += eye.sees(v.eye, Eye.ray(v, x, y), near, boxes) < near;
+        assert.ok(large < 9, `${t.id}, ${aspect.toFixed(2)}, ${turn.toFixed(1)}: ${large} of 100`);
+      }
+    }
+  }
+});
+
+test('what somebody uses is drawn, wherever the eye stands', () => {
+  for (const name of ['flat', 'cabin']) {
+    const home = whole(name);
+    for (const aspect of [1180 / 820, 820 / 1180, PHONE]) {
+      for (const t of home.plan.things) {
+        for (const u of t.uses) {
+          const v = watching(home, t.id, u, aspect).eye.view(aspect),
+            [w, h, d] = t.size,
+            [c, s] = [Math.cos(t.turn), Math.sin(t.turn)];
+          let there = false; // is a part of it in the picture?
+          for (const [a, b, e] of [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => [((k % 3) - 1) * 0.4 * w, h / 2, (Math.floor(k / 3) - 1) * 0.4 * d])) {
+            const [x, y] = seen(v, [t.at[0] + a * c + e * s, t.at[1] + b, t.at[2] - a * s + e * c]);
+            there ||= Math.abs(x) < 0.9 && Math.abs(y) < 0.9;
+          }
+          home.prepare(null, { view: v.matrix, dt: 0 });
+          const g = home.groups.find((g) => g.thing === t.id && !g.part);
+          assert.ok(!there || !g || home.frame.show[g.k], `${name}: ${t.id} is not drawn while somebody does "${u.do}", ${aspect.toFixed(2)}`);
+        }
+      }
+    }
+  }
+});
+
+test('the room inside a thing is empty: only what is right in front of the eye is left out', () => {
+  for (const name of ['flat', 'cabin']) {
+    const home = whole(name);
+    for (const t of home.plan.things.filter((t) => t.boxes?.length > 1 && t.kind !== 'plant')) {
+      const g = home.groups.find((g) => g.thing === t.id && !g.part),
+        [w, h, d] = t.size,
+        [c, s] = [Math.cos(t.turn), Math.sin(t.turn)];
+      for (let k = 0; g && k < 7 ** 3; k++) {
+        const [a, b, e] = [k % 7, Math.floor(k / 7) % 7, Math.floor(k / 49)].map((i) => (i - 3) / 7),
+          eye = [t.at[0] + a * w * c + e * d * s, t.at[1] + (b + 0.5) * h, t.at[2] - a * w * s + e * d * c],
+          far = Math.min(
+            ...t.boxes.map(([x, y, z, wide, high, deep, turn]) => {
+              const [p, q, m, n] = [eye[0] - x, eye[2] - z, Math.cos(turn), Math.sin(turn)];
+              return Math.max(Math.abs(eye[1] - y) - high / 2, Math.abs(p * m - q * n) - wide / 2, Math.abs(p * n + q * m) - deep / 2);
+            }),
+          );
+        if (far > 0.05) assert.ok(!home.before(eye, g), `${name}: ${t.id} is gone, ${far.toFixed(2)} m from it`);
+        if (far < 0 && !['door', 'slider', 'window'].includes(t.kind)) assert.ok(home.before(eye, g), `${name}: ${t.id} fills the picture`);
+      }
+    }
+  }
+});
+
+test('the bath is there for an eye above its foot end', () => {
+  const home = whole('flat'),
+    bath = home.groups.find((g) => g.thing === 'bathtub' && !g.part),
+    eye = [-2.64, 0.72, -4.91],
+    ahead = norm([0.9, -0.42, -0.1]);
+  home.prepare(null, { view: perspective(eye, ahead, 0.38, 1180 / 820, 0.05), dt: 0 });
+  assert.ok(home.frame.show[bath.k]);
+});
 
 test('it looks at what somebody begins to do, and lets the visitor turn it away', () => {
   const home = open(),

@@ -990,7 +990,7 @@ thing(
     block=False,
     uses=[
         use("take", "Take the towel", "towel_take", (4.05, 2.72, WEST + 0.30), touch=(3.60, 1.05, 2.88), holds="towel"),
-        use("dry", "Dry hands", "towel_dry", (4.22, 2.66, WEST + 0.30), holds="towel"),
+        use("dry", "Dry the hair", "towel_dry", (4.22, 2.66, WEST + 0.30), holds="towel"),
     ],
 )
 

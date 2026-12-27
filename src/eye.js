@@ -19,7 +19,9 @@ const HIGH = 0.38, // tangent of half the angle that the picture is high
   LOOKS = 28, // directions it tries,
   QUICK = 16, // and when it has to be quick
   HEIGHTS = [0.06, 0.2, 0.38, 0.56], // and how steeply it looks down from there
+  STEEP = [0.7, 0.86], // at somebody who lies also from here: over the edge of a bath one sees more
   SHARES = [1, 0.8, 0.62], // and parts of the way back to the wall
+  CROWN = 0.27, // metres from the joint of the head to a little above the hair
   LYING = 0.45, // so steeply one looks best at somebody who lies
   HIDDEN = 1.2, // seconds that somebody may be hidden behind something until it looks for another place
   // Whoever falls, lies on the floor or gets up is looked at from above: the eye does not go down with them
@@ -29,12 +31,26 @@ const HIGH = 0.38, // tangent of half the angle that the picture is high
   LOST = 0.1, // seconds between two looks whether such a person is hidden
   SOON = 0.35, // seconds: it looks for a place for where somebody who falls will be then
   LET_GO = 0.25, // seconds after the last turn by hand until it does that
+  ASIDE = 2, // so much worse is a view if the eye has to look half a picture past the figure to have the face in it
+  NEARBY = 10, // so much worse is a view if something right in front of the eye fills the picture
   // places of the picture, x and y from -1 to 1, where nothing should stand close to the eye
-  FRONT = [-0.8, -0.35, 0.35, 0.8].flatMap((x) => [-0.8, -0.35, 0.2].map((y) => [x, y])),
+  FRONT = [-0.92, -0.62, -0.32, 0.32, 0.62, 0.92].flatMap((x) => [-0.75, -0.3, 0.2, 0.7].map((y) => [x, y])),
   // what one wants to see of somebody, and how much it matters: the head first and then the middle
   SIGHTS = { head: 3, hips: 3, chest: 2, shin_l: 1, shin_r: 1, foot_l: 1, foot_r: 1 };
 
 const sights = (places) => Object.entries(SIGHTS).flatMap(([role, weight]) => (places[role] ? [[places[role], weight]] : []));
+
+// What has to be in the picture, the most important first: some room above the face, the face, the middle, the knees and at last the feet.
+// points: the same as for standing(), head and middle first
+function framed(points) {
+  const [[head], [hips], ...rest] = points,
+    way = head.map((v, i) => v - hips[i]),
+    long = Math.hypot(...way) || 1,
+    legs = rest
+      .filter(([, weight]) => weight <= 1)
+      .sort((a, b) => Math.hypot(...a[0].map((v, i) => v - head[i])) - Math.hypot(...b[0].map((v, i) => v - head[i])));
+  return [[head.map((v, i) => v + (way[i] / long) * CROWN), 6], ...points.slice(0, 2), ...legs];
+}
 
 // Whom one sees standing there: [place, how much it matters], head first, then the middle
 export function standing([x, , z], front, up = 0) {
@@ -55,6 +71,16 @@ export function using({ stand, seat0, seat = seat0, lie, step }) {
   if (!seat) return standing([stand[0], 0, stand[1]], stand[2], step?.y || 0);
   const [x, y, z, a] = seat,
     at = (ahead, up, side = 0) => [x + Math.sin(a) * ahead + Math.cos(a) * side, Math.max(0.08, up), z + Math.cos(a) * ahead - Math.sin(a) * side];
+  if (lie && step)
+    // half sitting in the bath, against its end
+    return [
+      [at(0.3, y + 0.57), 3],
+      [at(0, y + 0.1), 3],
+      [at(-0.45, y + 0.25, 0.1), 1],
+      [at(-0.45, y + 0.25, -0.1), 1],
+      [at(-0.92, y + 0.1, 0.1), 1],
+      [at(-0.92, y + 0.1, -0.1), 1],
+    ];
   if (lie)
     return [
       [at(0.62, y + 0.14), 3],
@@ -88,6 +114,7 @@ export class Eye {
       asideTo: 0, // so much of the picture, to the side and from below, is covered by something of the page: the figure stands in the rest
       up: 0,
       upTo: 0,
+      tilt: [0, 0], // so far it looks past the middle of the figure, as parts of the picture, see fitting()
       outside: false,
       alone: ALONE,
       best: null, // { yaw, pitch }: where it goes by itself
@@ -132,15 +159,15 @@ export class Eye {
     const all = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...this.rooms.map((b) => b[k])));
     this.middle = [(all[0] + all[2]) / 2, 0.6, (all[1] + all[3]) / 2];
     this.size = Math.hypot(all[2] - all[0], all[3] - all[1]);
+    const solid = ([x, y, z, w, h, d, a]) => ({ x, y, z, w: w / 2, h: h / 2, d: d / 2, s: Math.sin(a), c: Math.cos(a) }),
+      whole = ({ at: [x, y, z], size: [w, h, d], turn }, k = 1) => [x, y + h / 2, z, w * k, h, d * k, turn];
     this.boxes = plan.things
       .flatMap((t) => t.boxes || [])
       // leaves and curtains stop nobody, but one cannot look through them
-      .concat(
-        plan.things
-          .filter((t) => t.kind in THICK)
-          .map(({ at: [x, y, z], size: [w, h, d], turn, kind }) => [x, y + h / 2, z, w * THICK[kind], h, d * THICK[kind], turn]),
-      )
-      .map(([x, y, z, w, h, d, a]) => ({ x, y, z, w: w / 2, h: h / 2, d: d / 2, s: Math.sin(a), c: Math.cos(a) }));
+      .concat(plan.things.filter((t) => t.kind in THICK).map((t) => whole(t, THICK[t.kind])))
+      .map(solid);
+    // a bath, a table or a shelf as a whole: the eye does not go into the empty room between its walls either
+    this.taken = this.boxes.concat(plan.things.filter((t) => t.boxes?.length > 1).map((t) => solid(whole(t))));
     this.doors = [];
     this.best = this.room = null;
     const [x, z, turn] = plan.start;
@@ -153,6 +180,7 @@ export class Eye {
     this.yaw = turn + 0.45;
     const best = this.choose(standing(this.at, turn), turn);
     Object.assign(this, { yaw: best.yaw, pitch: best.pitch });
+    this.tilt = [0, 0];
     this.leave(false);
   }
 
@@ -171,9 +199,9 @@ export class Eye {
     return this.rooms.some((b) => inside(b, 0.1)) || this.gates.some((g) => y < g.top && inside(g.box, 0));
   }
 
-  // furniture is no wall, but nobody looks out of a cupboard
+  // furniture is no wall, but nobody looks out of a cupboard, nor from under a table
   within([x, y, z]) {
-    return this.boxes.some((b) => {
+    return this.taken.some((b) => {
       const p = x - b.x,
         q = z - b.z;
       return Math.abs(y - b.y) < b.h + EDGE && Math.abs(p * b.c - q * b.s) < b.w + EDGE && Math.abs(p * b.s + q * b.c) < b.d + EDGE;
@@ -282,6 +310,42 @@ export class Eye {
     return { eye: add(to, out, far), ahead, right, above, high, aspect: this.aspect };
   }
 
+  // The same eye, looking a little to the side and upwards: by so many halves of the picture
+  tilted(v, [x, y]) {
+    const ahead = Eye.ray(v, x, y),
+      right = norm(cross(ahead, [0, 1, 0]));
+    return { ...v, ahead, right, above: cross(right, ahead) };
+  }
+
+  // How far it has to look past the middle of the figure so that what matters is in the picture. Where a wall leaves no room to go further back,
+  // the first of the points come first: there is always a face, with some room above it
+  fitting(v, points, aside = this.asideTo, up = this.upTo) {
+    const from = [-0.9, -0.76 + 2 * up],
+      to = [0.9 - 2 * aside, 0.9];
+    let tilt = [0, 0];
+    for (let k = 0; k < 3; k++) {
+      const { eye, ahead, right, above, high, aspect } = this.tilted(v, tilt),
+        seen = points.map(([p]) => {
+          const way = p.map((c, i) => c - eye[i]),
+            deep = Math.max(0.05, dot(way, ahead)) * high;
+          return [dot(way, right) / deep / aspect, dot(way, above) / deep];
+        });
+      tilt = tilt.map((old, i) => {
+        let [least, most] = [-Infinity, Infinity];
+        for (const p of seen) {
+          const [a, b] = [p[i] - to[i], p[i] - from[i]];
+          if (a > most || b < least) {
+            least = most = a > most ? most : least; // not everything fits: as far towards it as the others allow
+            break;
+          }
+          [least, most] = [Math.max(least, a), Math.min(most, b)];
+        }
+        return clamp(old + clamp(0, least, most), -1.2, 1.2);
+      });
+    }
+    return tilt;
+  }
+
   // how much of what matters is not in the picture at all. The bar covers a little of it below
   outsideOf({ eye, ahead, right, above, high, aspect }, points) {
     let all = 0;
@@ -308,9 +372,9 @@ export class Eye {
   }
 
   // places for the eye all round somebody: back to the wall, and a part of the way
-  *places(at, low) {
+  *places(at, low, flat) {
     const looks = low ? QUICK : LOOKS;
-    for (const high of low ? ABOVE : HEIGHTS) {
+    for (const high of low ? ABOVE : flat ? [...HEIGHTS, ...STEEP] : HEIGHTS) {
       for (let k = 0; k < looks; k++) {
         const yaw = this.yaw + ((k - looks / 2) / looks) * 2 * Math.PI;
         if (low) {
@@ -341,12 +405,14 @@ export class Eye {
       space = this.spaceAt(at),
       boxes = this.around(at),
       main = points.filter(([, weight]) => weight > 1),
+      frame = low ? points : framed(points),
       lying = low || Math.abs(points[0][0][1] - points[1][0][1]) < 0.3,
+      flat = lying || Math.abs(points.at(-1)[0][1] - points[1][0][1]) < 0.3, // the legs, at least, as in a bath
       now = add(at, this.away(this), this.back),
       body = points[0][0].map((v, i) => v - points[1][0][i]);
     let best = { yaw: this.yaw, pitch: this.pitch, near: this.near, over: this.over },
       most = -1e9;
-    for (const place of this.places(at, low)) {
+    for (const place of this.places(at, low, flat)) {
       if (!place && best.all) break;
       if (!place) continue;
       const { yaw, pitch, out, far, high: over } = place,
@@ -354,7 +420,7 @@ export class Eye {
       if (this.within(eye)) continue;
       const up = (body[0] * Math.sin(yaw) + body[2] * Math.cos(yaw)) / (Math.hypot(body[0], body[2]) || 1), // from the feet one sees no face
         face = lying ? 2.5 * Math.min(0, up + 0.3) : front === null ? 0 : 0.9 * Math.cos(yaw - front - 0.5 * Math.sign(Math.sin(yaw - front))),
-        steep = low ? 1.5 * Math.abs(over - ABOVE[0]) : lying ? 1.5 * Math.abs(pitch - LYING) : 1.2 * (pitch - HEIGHTS[0]);
+        steep = low ? 1.5 * Math.abs(over - ABOVE[0]) : flat ? 1.5 * Math.abs(pitch - LYING) : 1.2 * (pitch - HEIGHTS[0]);
       let score =
         (1.4 * far) / this.far -
         3 * Math.max(0, 0.6 - far / this.far) +
@@ -363,16 +429,21 @@ export class Eye {
         0.22 * Math.hypot(...eye.map((v, i) => v - now[i])) -
         (low ? 0.4 : 0.12) * Math.abs(yaw - this.yaw);
       if (space >= 0 && this.spaceAt(eye) !== space) score -= 4;
-      const v = this.look(at, out, far),
-        close = 0.65 * far;
-      const missing = this.outsideOf(v, points);
+      let v = this.look(at, out, far);
+      if (!low) {
+        const past = this.fitting(v, frame);
+        v = this.tilted(v, past);
+        score -= ASIDE * Math.hypot(...past); // the figure would stand at the edge of the picture
+      }
+      const close = 0.65 * far,
+        missing = this.outsideOf(v, frame);
       score -= (low ? 0.8 : 0.35) * missing;
       if (score + 6 < most) continue; // whatever is seen from there, it cannot win
       const seen = this.shows(v.eye, points, boxes);
       score += 6 * seen;
       if (low) score -= 4 * (1 - this.shows(v.eye, main, boxes)); // of somebody who falls one wants to see head and body
       if (score < most) continue;
-      for (const [x, y] of FRONT) if (this.sees(v.eye, Eye.ray(v, x, y), close, boxes) < close) score -= 2.5 / FRONT.length;
+      for (const [x, y] of FRONT) score -= (NEARBY / FRONT.length) * (1 - this.sees(v.eye, Eye.ray(v, x, y), close, boxes) / close);
       for (const t of low && score > most ? [0.35, 0.7] : []) {
         const half = this.away({ yaw: this.yaw + (yaw - this.yaw) * t, pitch: this.pitch + (pitch - this.pitch) * t });
         score -= 1.5 * (1 - this.shows(add(at, half, this.reach(half, far, 0.15, at) || NEAREST), points, boxes));
@@ -453,6 +524,11 @@ export class Eye {
     const free = (this.low ? this.above(high) : this.reach(this.away(this), this.now, 0.05, this.at, this.room)) || NEAREST;
     // quickly in front of a wall, slowly back again
     this.back += (free - this.back) * soft(free < this.back ? 18 : 4);
+    const whole = figure && !this.low && !this.outside && this.home.places.head,
+      to = whole
+        ? this.fitting(this.look(this.at, this.away(this), this.back, this.aside, this.up), framed(sights(this.home.places)), this.aside, this.up)
+        : [0, 0];
+    this.tilt = this.tilt.map((v, i) => v + (to[i] - v) * soft(4));
   }
 
   // Somebody falls, lies on the floor or gets up: the eye stays above them, and goes where it sees them well. figure: null if nobody does
@@ -499,7 +575,8 @@ export class Eye {
     const out = this.away(this.outside ? this.model : this),
       far = this.outside ? (this.model.far * this.size) / 11.5 : this.back,
       v = this.look(this.outside ? this.middle : this.at, out, far, this.aside, this.up);
-    return { ...v, matrix: perspective(v.eye, v.ahead, v.high, aspect, this.outside ? 0.5 : 0.05) };
+    const w = this.outside ? v : this.tilted(v, this.tilt);
+    return { ...w, matrix: perspective(w.eye, w.ahead, w.high, aspect, this.outside ? 0.5 : 0.05) };
   }
 
   // the way into the picture at a point: x, y from -1 to 1, y upwards

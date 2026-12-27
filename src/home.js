@@ -389,10 +389,8 @@ export class Home {
     if (held?.open) return false;
     if (this.carried.has(g.thing)) return true;
     if (this.outside) return this.shownModel(g, camera.eye);
-    const kind = this.things[g.thing]?.kind,
-      veil = kind === 'curtain',
-      near = veil ? 0.3 : 0.04; // something right in front of the eye
-    if (g.thing !== 'room' && (veil || !g.part) && camera.eye.every((v, i) => v > g.lo[i] - near && v < g.hi[i] + near)) return false;
+    const kind = this.things[g.thing]?.kind;
+    if (g.thing !== 'room' && (!g.part || kind === 'curtain') && this.before(camera.eye, g)) return false;
     // is any corner of its box in the picture? Parts that move get some room
     const pad = g.part || kind === 'chair' ? 1 : 0.1,
       { eye, right, up, ahead } = camera,
@@ -414,6 +412,16 @@ export class Home {
       out[4] += y < -z;
     }
     return out.every((n) => n < 8);
+  }
+
+  // Is something right in front of the eye, so that it would fill the picture? The room inside a bath or above it, under a table or in a
+  // doorway is empty: there only the boxes count that such a thing is made of
+  before(eye, g) {
+    const { kind, boxes } = this.things[g.thing] || {},
+      near = kind === 'curtain' ? 0.3 : 0.04;
+    if (!eye.every((v, i) => v > g.lo[i] - near && v < g.hi[i] + near)) return false;
+    if (['door', 'slider', 'window'].includes(kind)) return false;
+    return !boxes || kind === 'plant' || boxes.some((b) => inBox(b, eye, near));
   }
 
   // as a model: what hangs on a wall between the eye and the rooms is left away, and so is what hangs from the ceiling
@@ -441,10 +449,9 @@ export class Home {
       tops = new Float32Array(n[0] * n[1] * n[2]).fill(Infinity);
     for (let i = 0; i < tops.length; i++) {
       const [x, y, z] = [Math.floor(i / (n[1] * n[2])), Math.floor(i / n[2]) % n[1], i % n[2]].map((k, a) => at[a] + k * step[a]);
-      for (const [bx, by, bz, wide, high, deep, turn] of boxes) {
-        const [u, v, c, s] = [x - bx, z - bz, Math.cos(turn), Math.sin(turn)],
-          top = by + high / 2;
-        if (top > y && Math.abs(c * u - s * v) < wide / 2 && Math.abs(s * u + c * v) < deep / 2) tops[i] = Math.min(tops[i], top);
+      for (const b of boxes) {
+        const top = b[1] + b[4] / 2;
+        if (top > y && inBox(b, [x, b[1], z])) tops[i] = Math.min(tops[i], top);
       }
     }
     return tops;
@@ -776,6 +783,11 @@ export class Home {
   }
 }
 
+// is a place in a box of the plan, or closer to it than m?
+const inBox = ([x, y, z, wide, high, deep, turn], p, m = 0) => {
+  const [u, v, c, s] = [p[0] - x, p[2] - z, Math.cos(turn), Math.sin(turn)];
+  return Math.abs(p[1] - y) < high / 2 + m && Math.abs(c * u - s * v) < wide / 2 + m && Math.abs(s * u + c * v) < deep / 2 + m;
+};
 const within = (b, p, m = 0) => p[0] > b[0] - m && p[0] < b[2] + m && p[2] > b[1] - m && p[2] < b[3] + m;
 
 // the floor of an opening in a wall, with a hand's breadth on both sides

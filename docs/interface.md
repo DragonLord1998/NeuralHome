@@ -72,6 +72,7 @@ home.drawClear(pass);
 - `home.surfaces`: what hair or anything loose can come to lie on, rows of `x, y, z, width, height, depth, turn`. The boxes of the plan are for bodies, which sink in a little; these are as high as the cloth one sees, and a cushion under somebody's head is among them. The event `'surfaces'` says that they have changed.
 - `home.carry('mug', matrix)` shows something that is held: `home.carriable` lists small things that lie nowhere, and every thing of the plan can be carried too. `matrix`: 12 numbers, three rows, from the frame of the thing to the room. `home.carry(name, matrix, true)` shows it as it looks while it is used, if it has such a form: a book is open, a towel lies over somebody's hair. `home.carry(name, null)` puts it back. It has the light of the place where it is held.
 - `home.grab(from, direction)` takes hold of a blanket: `{ move(from, direction), drop() }`, or `null`.
+- What is right in front of the eye, closer than 4 cm, is not drawn, so that it does not fill the picture. For a bath, a table or a shelf the `boxes` of the plan count, not the room between them.
 - `home.outside = [x, y, z]`: the camera looks at the home from outside, as at a model, and this is its middle. Walls and lamps in the way are left out. `null` ends it.
 
 ## Water
@@ -118,5 +119,7 @@ home.prepare(encoder, { dt, view: matrix });
 | `eye.asideTo`, `eye.upTo` | the part of the picture that something of the page covers, at the side and from below: 0.27 for a sheet over the lower quarter. Whoever is there stands in the middle of the rest |
 | `eye.view(aspect)` | `{ matrix, eye, ahead, right, above, high }`: the matrix for `home.prepare`, where it is, and its axes. `Eye.ray(view, x, y)` is the way into the picture at a point, x and y from -1 to 1, for `home.pick` |
 | `eye.enter(home)` | into another home |
+
+The face is always in the picture, with some room above it. Where a wall leaves no room to go further back, the eye looks a little past the middle of the figure: first the face counts, then the hips, the knees, and the feet last. At somebody in the bath it looks more steeply, over the edge. It does not go into the empty room inside a bath or under a table, and it avoids places where something large stands right in front of it.
 
 While somebody lies on the floor the eye is 1.2 to 1.6 m high. When they fall it keeps its height and rises from there, also when they roll against a wall. Only where there is no room above them on the side a visitor has just turned it to, for example in a curtain, it is lower for up to a second.
