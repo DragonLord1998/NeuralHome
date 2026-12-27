@@ -2,6 +2,7 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
 import { perspective } from '../src/math.js';
+import { PART } from '../src/shaders.js';
 import { open } from './home.mjs';
 
 const MOMENT = 1 / 30,
@@ -69,8 +70,40 @@ test('whoever comes again does not bring the light of where they were', () => {
   assert.ok(apart(home.lightOn(there, MOMENT), home.lightAt(there)) < 1e-9);
 });
 
+// a thing stands at a place, as a hand would hold it
+const at = ([x, y, z]) => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
 const bright = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+// what the card gets for the thing that is shown under this name: how much of its light is that of the place, and how bright that is
+function shown(home, name) {
+  const g = home.groups.find((v) => v.thing === name && home.frame.show[v.k]),
+    p = home.frame.parts.subarray(g.k * PART + 20, g.k * PART + PART);
+  return { much: p[3], bright: [0, 1, 2, 3, 4, 5].reduce((a, s) => a + bright(p.subarray(s * 4, s * 4 + 3)), 0) / 6 };
+}
 const around = (home, place) => home.sixLights(place).reduce((a, c) => a + bright(c), 0) / 6;
+
+test('what only appears in a hand is lit like the place where it is', () => {
+  for (const name of ['flat', 'cabin']) {
+    const home = open(name),
+      all = home.groups.filter((g) => g.room === 'props'),
+      [x, , z] = [home.plan.start[0], 0, home.plan.start[1]];
+    assert.ok(all.length > 14);
+    for (const evening of [false, true]) {
+      home.evening(evening);
+      for (let k = 0; k < 150; k++) picture(home);
+      const room = around(home, [x, 1.1, z]);
+      assert.ok(room > 0.02, `${name}: ${room}`);
+      for (const { thing, part } of all) {
+        home.carry(thing, at([x, 1.1, z]), part === 'open');
+        picture(home);
+        const s = shown(home, thing);
+        assert.equal(s.much, 1);
+        assert.ok(s.bright > 0.7 * room && s.bright < 1.4 * room, `${name}, ${thing}: ${s.bright}, the room ${room}`);
+        home.carry(thing, null);
+        picture(home);
+      }
+    }
+  }
+});
 
 test('what stands on a table does not get the dark from under it', () => {
   for (const name of ['flat', 'cabin']) {
@@ -86,4 +119,24 @@ test('what stands on a table does not get the dark from under it', () => {
       assert.ok(on > 0.6 * over, `${name}, ${id}: ${on}, half a metre higher ${over}`);
     }
   }
+});
+
+test('a thing from its place gets the light of the hand softly, and gives it back', () => {
+  const home = open(),
+    { thing } = home.groups.find((g) => home.things[g.thing]?.kind === 'cup'),
+    own = home.things[thing].at;
+  picture(home);
+  assert.equal(home.lit.size, 0);
+  let last = 0;
+  home.carry(thing, at(own));
+  for (let k = 0; k < 40; k++) {
+    picture(home);
+    const { much } = shown(home, thing);
+    assert.ok(much > last && much - last < 0.25);
+    last = much;
+  }
+  assert.ok(last > 0.99);
+  home.carry(thing, null);
+  for (let k = 0; k < 60; k++) picture(home);
+  assert.equal(home.lit.size, 0);
 });

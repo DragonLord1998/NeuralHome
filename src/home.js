@@ -6,7 +6,7 @@ import { createDrawing } from './draw.js';
 import { add, cameraOf, clamp, dist, dot, level, norm, sub, turned } from './math.js';
 import { personOf } from './person.js';
 import { nearest } from './pick.js';
-import { BALLS, LAMPS, PANES, TAPS } from './shaders.js';
+import { BALLS, LAMPS, PANES, PART, TAPS } from './shaders.js';
 import { Water } from './water.js';
 import { Ways } from './ways.js';
 
@@ -15,7 +15,7 @@ const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
   WINGED = ['window', 'curtain'], // both sides go together
   ONE_SWITCH = ['lamp', 'tv', 'switch', 'fan'], // touched anywhere, their switch is meant
   FAST = { switch: 16, tap: 9 }, // how quickly parts go to where they belong; everything else like something with weight
-  FOLLOWS = 6, // 1 / seconds: how quickly the light on somebody becomes that of the place where they are now
+  FOLLOWS = 6, // 1 / seconds: how quickly the light on somebody, and on what they hold, becomes that of the place where they are now
   bright = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 
 export async function createHome(device, options = {}) {
@@ -78,6 +78,7 @@ export class Home {
     this.listeners = {};
     this.carried = new Map(); // name: matrix, of everything that is not in its place,
     this.held = new Map(); // and what of it is in somebody's hands: { matrix, open }
+    this.lit = new Map(); // the light on it: { six, much, room }
     this.lies = null; // the use for which somebody lies down or lies,
     this.settled = false; // and whether they lie already
     this.shine = null; // the light on whoever is there
@@ -111,7 +112,7 @@ export class Home {
     const { taps = [], shower, bath } = this.plan.water,
       n = this.groups.length,
       F = {
-        parts: new Float32Array(n * 20),
+        parts: new Float32Array(n * PART),
         show: new Uint8Array(n),
         lamps: new Float32Array(LAMPS * 4),
         bulbs: new Float32Array(LAMPS * 4),
@@ -527,6 +528,32 @@ export class Home {
     return (this.shine = { to: norm(mix('to')), colour: mix('colour'), around: mix('around') });
   }
 
+  // What is in a hand has the light of the place where it is now, for what was worked out beforehand belongs to another place, or is missing:
+  // some things lie nowhere. It changes softly, also when the thing is taken and put back
+  lightHeld(dt) {
+    const u = 1 - Math.exp(-dt * FOLLOWS),
+      mix = (a, b) => a + (b - a) * u;
+    for (const name of new Set([...this.held.keys(), ...this.lit.keys()])) {
+      const held = this.held.get(name),
+        own = this.groups.filter((g) => g.thing === name),
+        loose = own.some((g) => g.room === 'props' && (g.part === 'open') === !!held?.open),
+        g = own.find((v) => (v.room === 'props') === loose),
+        old = this.lit.get(name);
+      if (!g || (loose && !held)) {
+        this.lit.delete(name);
+        continue;
+      }
+      const m = this.place(g),
+        mid = g.lo.map((v, i) => (v + g.hi[i]) / 2),
+        at = [0, 4, 8].map((i) => dot(m.slice(i, i + 3), mid) + m[i + 3]),
+        now = this.sixLights(at),
+        six = old ? old.six.map((c, s) => c.map((v, a) => mix(v, now[s][a]))) : now,
+        much = loose ? 1 : mix(old?.much ?? 0, held ? 1 : 0);
+      if (held || much > 0.01) this.lit.set(name, { six, much, room: this.roomOf(at) });
+      else this.lit.delete(name);
+    }
+  }
+
   // the eye opens a little in dark rooms and closes a little on the balcony
   get exposure() {
     return (0.95 - 0.15 * this.day) * this.pupil;
@@ -573,6 +600,7 @@ export class Home {
     });
     this.wet(F, dt);
     this.lie(F, dt, camera.eye);
+    this.lightHeld(dt);
     for (const g of this.groups) this.put(g, F, camera);
     this.shadows(encoder, frame, F, dt);
     this.drawing.ready(camera, F);
@@ -614,9 +642,11 @@ export class Home {
 
   put(g, F, camera) {
     const show = this.shown(g, camera),
-      at = g.k * 20,
+      at = g.k * PART,
       thing = this.things[g.thing],
-      kind = thing?.kind;
+      kind = thing?.kind,
+      lit = this.lit.get(g.thing),
+      room = lit && lit.much > 0.5 ? lit.room : g.room;
     F.show[g.k] = show ? 1 : 0;
     if (!show) return;
     F.parts.set(this.place(g), at);
@@ -627,13 +657,13 @@ export class Home {
     else if (kind === 'toilet') glow = this.at(g.thing, 'flush');
     else if (kind === 'worktop') glow = this.at(g.thing, 'hob');
     else if (kind === 'curtain' || kind === 'plant') glow = this.draught(g.room);
-    const four = this.head.slots[g.room] || [0, 1, 2, 3],
-      window = this.rooms[g.room]?.window ?? -1;
+    const four = this.head.slots[room] || [0, 1, 2, 3],
+      window = this.rooms[room]?.window ?? -1;
     F.parts.set(
       [
         glow,
         this.rooms[g.room]?.outdoor ? -1 : SOFT.includes(kind) ? 1 : 0,
-        this.shut(g.room),
+        this.shut(room),
         four[0] + four[1] * LAMPS + four[2] * LAMPS ** 2 + four[3] * LAMPS ** 3,
       ],
       at + 12,
@@ -645,6 +675,8 @@ export class Home {
     for (const l of four) if (F.lamps[l * 4 + 1] > most) ((most = F.lamps[l * 4 + 1]), (best = l));
     if ((this.day < 0.5 || window < 0) && best >= 0) from = F.bulbs.slice(best * 4, best * 4 + 3);
     F.parts.set([...from, window], at + 16);
+    F.parts[at + 23] = 0;
+    lit?.six.forEach((c, s) => F.parts.set([...c, lit.much], at + 20 + s * 4));
   }
 
   // how much the air moves: open windows of the room

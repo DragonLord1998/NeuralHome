@@ -248,6 +248,84 @@ const check = (name, ok, more = '') => {
     });
     await shoot('hand');
     await page.evaluate(() => after());
+
+    // ---- what only appears in a hand is as bright as what stands beside it, by day and in the evening ----
+    // Every thing has other colours. So it is drawn twice, in the light of the room and in the same amount from all sides: the ratio is the light
+    // it gets. A third picture in a strong light shows where it is. Metal and screens mostly mirror, so this is only a rough measure for them; the
+    // cup, held where it stands anyway, is the finer one
+    const light = await page.evaluate(() => {
+      const { home } = demo,
+        beside = home.things.cup_hall.at,
+        at = (x, y, z) => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z],
+        away = at(0, -50, 0),
+        fine = Object.assign(document.createElement('canvas'), { width: 480, height: 300 }).getContext('2d', { willReadFrequently: true }),
+        picture = () => (demo.draw(0), fine.drawImage(document.getElementById('view'), 0, 0, 480, 300), fine.getImageData(0, 0, 480, 300).data),
+        soon = Object.getPrototypeOf(home).lightHeld;
+      // a picture in which held things have their light at once; `all`: this one from all sides instead of that of the room
+      const drawn = (all) => {
+        home.lightHeld = () => {
+          if (all) home.sixLights = () => Array(6).fill(all);
+          soon.call(home, 9);
+          delete home.sixLights;
+        };
+        const a = picture();
+        delete home.lightHeld;
+        return a;
+      };
+      const where = (a, b) => {
+        const out = [];
+        for (let i = 0; i < a.length; i += 4)
+          if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 20) out.push(i);
+        return out;
+      };
+      const mean = (a, spots) =>
+        spots.reduce((s, i) => s + 0.3 * (a[i] / 255) ** 2.2 + 0.59 * (a[i + 1] / 255) ** 2.2 + 0.11 * (a[i + 2] / 255) ** 2.2, 0) / spots.length;
+      const out = {};
+      T.at([beside[0] - 0.1, beside[2] + 0.75], beside);
+      for (const evening of [false, true]) {
+        home.evening(evening);
+        T.pass(6);
+        const six = home.sixLights(beside),
+          usual = [0, 1, 2].map((a) => six.reduce((s, c) => s + c[a] / 6, 0));
+        home.carry('cup_hall', away);
+        const empty = picture();
+        // the light that arrives at a thing; own: a picture of it in its place
+        const arrives = (name, place, open, own) => {
+          home.carry(name, place, open);
+          const spots = where(drawn([2, 2, 2]), empty),
+            r = mean(own || drawn(), spots) / mean(drawn(usual), spots);
+          home.carry(name, null);
+          return spots.length > 5 ? r : 0;
+        };
+        home.carry('cup_hall', null);
+        home.lit.clear();
+        const cup = arrives('cup_hall', at(...beside), false, picture()),
+          same = arrives('cup_hall', at(...beside)) / cup;
+        (out.cup_hall ||= []).push(+same.toFixed(2));
+        home.carry('cup_hall', away);
+        for (const { thing, part } of home.groups.filter((g) => g.room === 'props')) {
+          const r = arrives(thing, at(beside[0] - 0.15, beside[1] + 0.12, beside[2] + 0.1), part === 'open') / cup;
+          (out[`${thing} ${part}`.trim()] ||= []).push(+r.toFixed(2));
+        }
+        home.carry('cup_hall', null);
+      }
+      home.evening(false);
+      T.pass(6);
+      return out;
+    });
+    const { cup_hall: same, ...others } = light,
+      ratios = Object.values(others).flat(),
+      lit = ratios.length === 34 && ratios.every((r) => r > 0.3 && r < 3);
+    check(
+      'what is held is as bright as what stands beside it',
+      lit,
+      lit ? `${Math.min(...ratios)} to ${Math.max(...ratios)} times` : JSON.stringify(light),
+    );
+    check(
+      'a cup is as bright in the hand as on the table',
+      same.every((r) => r > 0.65 && r < 1.5),
+      same.join(' '),
+    );
     check('water ends at a hand', used.meets);
     check(
       'books and the towel have an open form',

@@ -102,13 +102,13 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 | To load | 5.5 MB for the flat and 5.9 MB of pictures |
 | Until the page can be used, files on the same computer | 3 to 4 s |
 | A picture of the living room, 960 x 600, smoothed four times | 14 ms |
-| Page test | 63 checks, 47 s |
-| Python tests | 43 tests, 70 s of processor time; every way between all places where something is used |
+| Page test | 65 checks, 48 s |
+| Python tests | 43 tests, 74 s of processor time; every way between all places where something is used |
 
 ## Still open
 
 - Tried in Chromium on Linux only, with a mouse and with simulated touch. Safari, Firefox and real phones have not been tried.
-- The light is worked out beforehand. A thing that moves keeps the light of its old place, and an open fridge or oven does not light the room.
+- The light is worked out beforehand. A door or a drawer that moves keeps the light of its old place (what somebody holds does not), and an open fridge or oven does not light the room.
 - The cabin was lit with few rays (64 for each point), and its walls look a little blotchy.
 - Mirrors show the window, the lamps and the brightness of the room, but neither furniture nor people.
 - Only what stands within about 1.5 m of one person throws a moving shadow.

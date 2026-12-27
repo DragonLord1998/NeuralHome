@@ -1,5 +1,6 @@
 // What a ray meets: first the box of every part, then its triangles. A part may have been moved; the ray is moved back instead.
 import { add, cross, dot, sub } from './math.js';
+import { PART } from './shaders.js';
 
 // a ray as the part sees it before it was moved; m: three rows of a matrix
 function into(m, o, d) {
@@ -59,12 +60,12 @@ function meetsTriangles(g, o, d, most, { pos, tri }, spread) {
   return best < most ? best : 0;
 }
 
-// groups: what is drawn; shown: which of it; parts: where each stands (20 numbers each, the first 12 its matrix)
+// groups: what is drawn; shown: which of it; parts: where each stands (PART numbers each, the first 12 its matrix)
 export function nearest(groups, shown, parts, data, spread, from, way) {
   let best = null;
   for (const g of groups) {
     if (!shown[g.k]) continue;
-    const [a, b] = into(parts.subarray(g.k * 20, g.k * 20 + 12), from, way);
+    const [a, b] = into(parts.subarray(g.k * PART, g.k * PART + 12), from, way);
     if (!meetsBox(a, b, g.lo, g.hi, best ? best.far : 1e9)) continue;
     const far = meetsTriangles(g, a, b, best ? best.far : 1e9, data, spread);
     if (far) best = { far, g, at: add(from, way, far) };

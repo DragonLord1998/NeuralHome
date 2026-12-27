@@ -4,6 +4,7 @@ export const LAMPS = 12,
   BALLS = 16,
   PANES = 8,
   TAPS = 4,
+  PART = 44, // numbers for each part of a thing: `Part` below
   SPRAY = 1200, // drops of the shower
   DROPS = SPRAY + 160; // and those that splash up under a tap
 
@@ -31,7 +32,9 @@ struct Home {
   balls: array<vec4f, ${BALLS}>,      // whoever is there, roughly: middle and radius
   panes: array<vec4f, ${PANES * 2}>,  // the windows: middle and half the height, then half the width as a way along the wall
 }
-struct Part { a: vec4f, b: vec4f, c: vec4f, x: vec4f, y: vec4f }   // x: glow, softness (below 0: outdoors), daylight let in, its four lamps; y: where its light comes from, window
+// x: glow, softness (below 0: outdoors), daylight let in, its four lamps; y: where its light comes from, window
+// six: the light of the place where it is held now, from +x, -x, +y, -y, +z, -z; w of the first: how much of that it has instead of its own
+struct Part { a: vec4f, b: vec4f, c: vec4f, x: vec4f, y: vec4f, six: array<vec4f, 6> }
 struct Stuff { tint: vec3f, rough: f32, size: f32, metal: f32, bump: f32, sheen: f32, layer: f32, big: f32, kind: f32, rise: f32 }
 @group(0) @binding(0) var<uniform> H: Home;
 @group(0) @binding(1) var<storage, read> parts: array<Part>;
@@ -182,6 +185,8 @@ fn rise(m: Stuff, uv: vec2f, dx: vec2f, dy: vec2f) -> f32 {
   if (m.big > 0.5) { return textureSampleGrad(bigRise, again, uv, i32(m.layer), dx, dy).r; }
   return textureSampleGrad(smallRise, again, uv, i32(m.layer), dx, dy).r;
 }
+// which three of six sides a surface looks to
+fn sides(n: vec3f) -> vec3u { return vec3u(select(0u, 1u, n.x < 0.0), select(2u, 3u, n.y < 0.0), select(4u, 5u, n.z < 0.0)); }
 struct Look { colour: vec3f, clear: f32 }
 fn look(i: Out) -> Look {
   let m = stuff[i.what & 255u]; let q = parts[i.part];
@@ -212,7 +217,12 @@ fn look(i: Out) -> Look {
   }
   let to = normalize(q.y.xyz - i.at);
   let dark = under(i.at, n);
-  var light = (day * H.sky.rgb * q.x.z + lamp) * dark;
+  var light = day * H.sky.rgb * q.x.z + lamp;
+  if (q.six[0].w > 0.0) {
+    let a = sides(n); let s = n * n;
+    light = mix(light, q.six[a.x].rgb * s.x + q.six[a.y].rgb * s.y + q.six[a.z].rgb * s.z, q.six[0].w);
+  }
+  light *= dark;
   light *= clamp(1.0 + 1.3 * (dot(bent, to) - dot(n, to)), 0.35, 1.7);
   let nv = clamp(dot(bent, v), 0.02, 1.0);
   let kind = u32(m.kind + 0.5);
@@ -409,7 +419,7 @@ struct Fold { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(
   var side = vec3f(0.0); var along = vec3f(0.0);
   if (abs(det) > 1e-12) { side = (ax * py.y - ay * px.y) / det; along = (ay * px.x - ax * py.x) / det; }
   n = normalize(n + (side * sign(c.x) * smoothstep(0.34, 0.5, abs(c.x)) + along * sign(c.y) * smoothstep(0.34, 0.5, abs(c.y))) * 0.42);
-  let q = n * n; let a = vec3u(select(0u, 1u, n.x < 0.0), select(2u, 3u, n.y < 0.0), select(4u, 5u, n.z < 0.0));
+  let q = n * n; let a = sides(n);
   let light = (K.six[a.x].rgb * q.x + K.six[a.y].rgb * q.y + K.six[a.z].rgb * q.z) * mix(0.62, 1.0, smoothstep(0.0, 0.05, edge));
   let base = K.tint.rgb * mix(vec3f(1.0), cloth / max(dot(cloth, vec3f(0.333)), 0.05), 0.35) * (0.75 + 0.25 * dot(cloth, vec3f(0.333)) / 0.6);
   let nv = clamp(dot(n, v), 0.0, 1.0);

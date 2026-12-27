@@ -1,5 +1,5 @@
 // The graphics side of a home: its pictures, its points and its light on the card, and the order they are drawn in.
-import { BALLS, DROPS, LAMPS, PANES, SMALLER, TAPS, homeShader } from './shaders.js';
+import { BALLS, DROPS, LAMPS, PANES, PART, SMALLER, TAPS, homeShader } from './shaders.js';
 
 const SHADOW = 1024; // width of the shadow picture
 const BIG = 1024,
@@ -170,7 +170,7 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     mapView = map.createView();
   const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2)),
     uniform = buffer(U.byteLength, B.UNIFORM),
-    places = buffer(Math.max(1, head.groups.length) * 80, B.STORAGE);
+    places = buffer(Math.max(1, head.groups.length) * PART * 4, B.STORAGE);
   const resources = [
     { buffer: uniform },
     { buffer: places },
@@ -252,7 +252,7 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       all(s.panes, PANES * 8);
       for (const b of s.covers) blanket(b);
       queue.writeBuffer(uniform, 0, U);
-      queue.writeBuffer(places, 0, s.parts, 0, head.groups.length * 20);
+      queue.writeBuffer(places, 0, s.parts, 0, head.groups.length * PART);
     },
 
     // others are drawn into the shadow picture by functions of theirs
