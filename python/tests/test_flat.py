@@ -1,0 +1,100 @@
+"""python -m unittest discover python/tests     Every way through the flat, its boxes, its uses, and its mesh."""
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve()
+sys.path.insert(0, str(HERE.parents[1]))
+from neuralhome import Flat, Mesh, Track  # noqa: E402
+
+HOME = HERE.parents[2] / "home"
+PLANS = sorted(HOME.glob("*.json"))
+
+
+class Plans(unittest.TestCase):
+    def each(self):
+        return [Flat(path) for path in PLANS]
+
+    def test_every_way(self):
+        """from every place where something is used to every other there is a way that leads through nothing"""
+        for F in self.each():
+            stands = list({tuple(u["stand"][:2]) for u in F.uses})
+            self.assertGreater(len(stands), 3)
+            for k, a in enumerate(stands):
+                for b in stands[k:]:
+                    way = F.way(a, b)
+                    self.assertIsNotNone(way, (a, b))
+                    np.testing.assert_allclose(way[[0, -1]], [a, b])
+                    for p, q in zip(way[1:-2], way[2:-1]):
+                        self.assertTrue(F.seen(p, q), (a, b, p, q))
+
+    def test_a_place_to_stand_is_near_the_free_floor(self):
+        for F in self.each():
+            far = {f"{u['thing']} {u['do']}": float(np.hypot(*(F.near(u["stand"][:2]) - u["stand"][:2]))) for u in F.uses}
+            self.assertLess(max(far.values()), 0.6, max(far, key=far.get))  # the bath is entered from its rim
+
+    def test_boxes(self):
+        """free floor is outside of every box that is lower than a head and higher than a foot"""
+        for F in self.each():
+            rows = F.boxes()
+            self.assertEqual(rows.shape[1], 8)
+            self.assertTrue((rows[:, 3:6] > 0).all())
+            low = rows[(rows[:, 1] - rows[:, 4] / 2 < 1.2) & (rows[:, 1] + rows[:, 4] / 2 > 0.15)]
+            z, x = np.nonzero(F.free)
+            p = F.corner + (np.stack([x, z], 1) + 0.5) * F.cell
+            for b in low:
+                d, s, c = p - b[[0, 2]], np.sin(b[6]), np.cos(b[6])
+                own = np.stack([d[:, 0] * c - d[:, 1] * s, d[:, 0] * s + d[:, 1] * c], 1)
+                self.assertFalse((np.abs(own) < b[[3, 5]] / 2).all(1).any(), b)
+            few = F.boxes(near=F.start[:2], reach=0.8)
+            self.assertTrue(0 <= len(few) < len(rows))
+
+    def test_uses(self):
+        for F in self.each():
+            ids = {(u["thing"], u["do"]) for u in F.uses}
+            self.assertEqual(len(ids), len(F.uses))
+            for u in F.uses:
+                self.assertTrue(u["label"] and u["clip"], u)
+                for thing, part, phase, a, b, to in u.get("acts", ()):
+                    self.assertIn(part, [p["id"] for p in F.things[thing]["parts"]])
+                    self.assertIn(phase, ("once", "in", "loop", "out"))
+                    self.assertLessEqual(a, b)
+
+    def test_track(self):
+        for F in self.each():
+            a, b = max(((F.start[:2], u["stand"][:2]) for u in F.uses), key=lambda q: np.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]))
+            T, p, steps = Track(F.way(a, b)), np.array(a, float), 0
+            while T.left(p) > 0.05 and steps < 2000:
+                to = T.next(p) - p
+                p, steps = p + to / max(np.hypot(*to), 1e-9) * 0.03, steps + 1
+            self.assertLess(np.hypot(*(p - b)), 0.06)
+
+    def test_slide_stays_on_the_free_floor(self):
+        r = np.random.default_rng(3)
+        for F in self.each():
+            p = np.array(F.start[:2], float)
+            for _ in range(400):
+                p = F.slide(p, p + r.normal(size=2) * 0.4)
+                self.assertTrue(F.is_free(p))
+
+
+class Meshes(unittest.TestCase):
+    def test_parts(self):
+        for path in PLANS:
+            with self.subTest(path.stem):
+                F, M = Flat(path), Mesh(HOME / Flat(path).plan["mesh"])
+                for k, g in enumerate(M.header["groups"]):
+                    q = M.part(k)
+                    np.testing.assert_allclose(q["v"].min(0), g[7:10], atol=1e-3)
+                    np.testing.assert_allclose(q["v"].max(0), g[10:13], atol=1e-3)
+                    self.assertLess(q["material"].max(), len(M.header["materials"]))
+                    self.assertEqual(len(q["v"]), q["f"].max() + 1)
+                moving = {(t["id"], p["id"]) for t in F.things.values() for p in t["parts"] if p["kind"] in ("hinge", "slide")}
+                self.assertTrue(moving <= {(b, c) for _, b, c in M.parts}, moving - {(b, c) for _, b, c in M.parts})
+
+
+if __name__ == "__main__":
+    unittest.main()

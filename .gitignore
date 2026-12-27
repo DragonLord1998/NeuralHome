@@ -7,3 +7,6 @@ node_modules/
 private/
 *.key
 .env
+
+# what tools/make.py leaves between its steps
+build/

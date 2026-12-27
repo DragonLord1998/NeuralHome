@@ -1,0 +1,72 @@
+# The home on a page
+
+`src/home.js` is a plain ES module without dependencies. It draws into a render pass that you open, so that a character, clothes or anything else can be in the same picture.
+
+```js
+import { createHome } from './src/home.js';
+
+const home = await createHome(device, { format, depth: 'depth24plus', samples: 4 });
+
+// once a picture
+const encoder = device.createCommandEncoder();
+home.prepare(encoder, frame); // time goes on by frame.dt; shadows are drawn
+const pass = encoder.beginRenderPass(/* your colour and depth textures; clear depth to 1 */);
+home.draw(pass, frame);
+pass.end();
+```
+
+## createHome(device, options)
+
+| Option | Meaning | If left out |
+|---|---|---|
+| `format` | of the colour texture. For formats that end in `-srgb` light is written as it is, for all others ready for the screen | the browser's preferred format |
+| `depth` | format of the depth texture; compared with less-equal, near is 0 | `depth24plus` |
+| `samples` | 4 or 1 | 4 |
+| `base` | address of the folder with the data | `home/` beside `src/` |
+| `plan` | which home: `<plan>.json` | `flat` |
+| `progress` | `(done, all) => {}` while it loads | |
+
+## A picture
+
+`frame = { dt, view, casters, light }`
+
+- `dt`: seconds since the last picture. 0 draws the same moment again.
+- `view`: 16 numbers, column by column, from the room to the screen, depth 0 to 1. `perspective` in `src/math.js` makes one. Everything else about the camera is worked out from it.
+- `casters`: functions that draw others into a shadow picture: `(pass, { matrix, format, size }) => {}`; `matrix` leads from the room into the shadow, `format` is `depth32float`, one sample, no colour. May be left out.
+- `light.to`: the way towards the light the shadow is thrown by. If left out, the home takes the direction most light comes from at that place.
+
+Glass and water have to be drawn after everything solid. With somebody in the room draw in this order; `draw` does both parts at once:
+
+```js
+home.drawSolid(pass);
+character.draw(pass, frame);
+home.drawClear(pass);
+```
+
+`home.destroy()` gives all memory of the graphics card back.
+
+## Using things
+
+| | |
+|---|---|
+| `home.pick(from, direction)` | what a ray meets: `{ thing, name, kind, room, part, at, far }` or `null`. `thing` is `'room'` for walls and floors; `part` is the part a finger there means, or `null` |
+| `home.use(thing, part)` | a door, lamp, tap or drawer goes the other way round. Things that belong together follow: both wings of a window, both curtains, the lamps of a switch |
+| `home.use(thing, part, to)` | goes to 0 (shut, off) or 1 (open, on) or anything between |
+| `home.use(thing, action)` | what a person does there, by the name in the plan (`'cook'`, `'sit'`): plays what moves meanwhile and returns the use with `stop()`. `home.perform` is the same for actions that share their name with a part |
+| `home.phase(thing, action, phase)` | for those who drive the movement themselves: what moves in `'once'`, or in `'in'`, `'loop'` and `'out'` |
+| `home.set(thing, part, to, { now, seconds })` | one part alone, at once or in so many seconds |
+| `home.at(thing, part)` | where it is at this moment, 0 to 1 |
+| `home.state` | how everything stands: `{ 'fridge.door': 0, ..., day: 1, bath: 0.18 }`; `home.restore(state)` brings it back |
+| `home.evening(on, lamps)` | evening or day; the lamps go with it unless `lamps` is false |
+| `home.on(event, f)` | `'part'` `{ thing, part, to }`, `'still'` `{ thing, part, at }`, `'use'` `{ thing, do, phase }`, `'day'` `{ to }`. Returns a function that ends it |
+| `home.plan`, `home.things`, `home.rooms` | the plan, see [format.md](format.md) |
+| `home.ways.way([x, z], [x, z])` | places to walk along, or `null`; also `near`, `seen`, `slide` |
+| `home.roomOf([x, y, z])` | the room of a place |
+
+## Somebody in the home
+
+- `home.lightAt([x, y, z])` gives `{ to, colour, around }`: a surface that looks along `n` gets `around + colour * max(0, dot(n, to))`. It knows lamps, daylight and drawn curtains.
+- `home.person({ hips: [x, y, z], chest, neck, head, thigh_l, ... })` tells where somebody is, by the roles of the Neural series; `null` when nobody is there. Cushions and mattresses give way, a blanket lies on them, drops run off, and it gets a little darker where they touch things. Roles that are missing are left out.
+- `home.carry('mug', matrix)` shows something that is held: `home.carriable` lists small things that lie nowhere, and every thing of the plan can be carried too. `matrix`: 12 numbers, three rows, from the frame of the thing to the room. `home.carry(name, null)` puts it back.
+- `home.grab(from, direction)` takes hold of a blanket: `{ move(from, direction), drop() }`, or `null`.
+- `home.outside = [x, y, z]`: the camera looks at the home from outside, as at a model, and this is its middle. Walls and lamps in the way are left out. `null` ends it.

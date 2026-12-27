@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neuralhome"
+version = "0.1.0"
+description = "The plan of a home: where one can walk, what can be used and how, and boxes for collisions"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = ["numpy"]
+
+[tool.setuptools]
+packages = ["neuralhome"]

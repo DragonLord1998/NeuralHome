@@ -1,0 +1,4 @@
+line-length = 150
+
+[lint.per-file-ignores]
+"tools/layouts/*.py" = ["F403", "F405"]  # the words of kit.py

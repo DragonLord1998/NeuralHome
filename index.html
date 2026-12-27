@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>NeuralHome</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="demo/demo.css" />
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="The flat. Drag to look round, tap the floor to walk, tap a thing to use it."></canvas>
+    <header>
+      <h1 id="room">NeuralHome</h1>
+      <nav>
+        <button id="evening" aria-pressed="false">Evening</button>
+        <button id="model" aria-pressed="false">From above</button>
+        <button id="list" aria-expanded="false" aria-controls="things">Things</button>
+      </nav>
+    </header>
+    <aside id="things" hidden aria-label="Things in this room"></aside>
+    <p id="caption" role="status">Loading</p>
+    <progress id="loading" max="1" value="0" aria-label="Loading"></progress>
+    <script type="module" src="demo/demo.js"></script>
+  </body>
+</html>
