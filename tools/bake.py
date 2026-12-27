@@ -1,6 +1,6 @@
 """The light of a home, worked out once: what arrives at every point of every surface, from the sky and sun through the windows and from
-each lamp on its own, with three bounces. The page adds the lamps that are on. An NVIDIA card does a whole flat in minutes; without one
-it runs on the processor, which is enough for one room, or for the few things that have changed.
+each lamp on its own, with three bounces. The page adds the lamps that are on. Warp uses an NVIDIA card if there is one; without it this
+runs on the processor, which is enough for one room, or for the few things that have changed.
 
     python tools/bake.py meshes.npz light.npz [rays]
     python tools/bake.py meshes.npz light.npz [rays] --keep old_meshes.npz old_light.npz [thing ...]     only what is new, and these things

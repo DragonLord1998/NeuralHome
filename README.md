@@ -56,7 +56,7 @@ boxes = flat.boxes(near=cook["stand"][:2])  # x, y, z, width, height, depth, ang
 
 ## Make your own room
 
-`python tools/make.py cabin --rays 64` builds the small home from its layout, a Python file of 130 lines. [docs/make-your-own.md](docs/make-your-own.md) shows how to go on from there, [docs/format.md](docs/format.md) explains the files. The light is worked out beforehand, by day and for every lamp on its own; that takes a graphics card by NVIDIA for a whole flat, and an ordinary processor for one room.
+`python tools/make.py cabin --rays 64` builds the small home from its layout, a Python file of 150 lines. [docs/make-your-own.md](docs/make-your-own.md) shows how to go on from there, [docs/format.md](docs/format.md) explains the files. The light is worked out beforehand, by day and for every lamp on its own; an ordinary processor is enough for one room, for a whole flat a graphics card by NVIDIA helps a lot.
 
 ## Tests
 
@@ -75,14 +75,17 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 | Until the page can be used, files on the same computer | 3 to 4 s |
 | A picture of the living room, 960 x 600, smoothed four times | 14 ms |
 | Page test | 58 checks, about half a minute |
-| Python tests | 7 tests, about a minute; every way between all places where something is used |
+| Python tests | 7 tests, 52 s of processor time; every way between all places where something is used |
 
 ## Still open
 
 - Tried in Chromium on Linux only, with a mouse and with simulated touch. Safari, Firefox and real phones have not been tried.
 - The light is worked out beforehand. A thing that moves keeps the light of its old place, and an open fridge or oven does not light the room.
+- The cabin was lit with few rays (64 for each point), and its walls look a little blotchy.
 - Mirrors show the window, the lamps and the brightness of the room, but neither furniture nor people.
 - Only what stands within about 1.5 m of one person throws a moving shadow.
+- The view outside is one picture and its mirror image, side by side; from the balcony one can see where they meet.
+- An open window and a drawn curtain go through each other.
 - There is no sound.
 - The way finder knows the doors as open. The demo opens them on the way; a character has to do the same.
 

@@ -1,6 +1,6 @@
 # Make your own home
 
-A home begins as a **layout**: a Python file in `tools/layouts` with rooms, walls, openings, things and what can be done with them, in metres, as on an architect's drawing. `layouts/cabin.py` is a complete one with a single room (140 lines); `layouts/flat.py` is the two-bedroom flat; `layouts/kit.py` explains the words they are written in.
+A home begins as a **layout**: a Python file in `tools/layouts` with rooms, walls, openings, things and what can be done with them, in metres, as on an architect's drawing. `layouts/cabin.py` is a complete one with a single room (150 lines); `layouts/flat.py` is the two-bedroom flat; `layouts/kit.py` explains the words they are written in.
 
 ```
 pip install numpy scipy numba warp-lang pillow
