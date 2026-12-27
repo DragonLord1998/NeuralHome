@@ -65,8 +65,7 @@ home.drawClear(pass);
 
 ## Somebody in the home
 
-- `home.lightAt([x, y, z])` gives `{ to, colour, around }`: a surface that looks along `n` gets `around + colour * max(0, dot(n, to))`. It knows lamps, daylight and drawn curtains.
-- `home.lightOn([x, y, z], dt)` is the same for whoever is there, said once in every picture: it changes softly within half a second when a lamp goes on or they walk on.
+- `home.lightOn([x, y, z], dt)` is the light on whoever is there, `{ to, colour, around }`: a surface that looks along `n` gets `around + colour * max(0, dot(n, to))`. It knows lamps, daylight and drawn curtains. Say it once in every picture: it changes softly within half a second when a lamp goes on or they walk on.
 - `home.person({ hips: [x, y, z], chest, neck, head, thigh_l, ... })` tells where somebody is, by the roles of the Neural series; `null` when nobody is there. Call it in every picture, before `home.prepare`. Cushions and mattresses give way, drops of the shower and the stream of a tap end at them, the bath rises, and it gets a little darker where they touch things. Roles that are missing are left out.
 - Whoever lies down needs nothing more than `home.phase('bed', 'lie', 'in')`, `'loop'` and `'out'` at the right moments, or `home.use('bed', 'lie')`: the blanket opens while they lie down, covers them up to the chest and opens again before they get up, and a loose cushion comes under the head. A cushion that is carried stays in the hand.
 - `home.surfaces`: what hair or anything loose can come to lie on, rows of `x, y, z, width, height, depth, turn`. The boxes of the plan are for bodies, which sink in a little; these are as high as the cloth one sees, and a cushion under somebody's head is among them. The event `'surfaces'` says that they have changed.
@@ -116,10 +115,10 @@ home.prepare(encoder, { dt, view: matrix });
 | `eye.turn(dx, dy)` | the visitor turns it, in radians. It stays like that until they are hidden or begin something new |
 | `eye.closer(k)` | k times as close. From further than 6.5 m the home is seen from outside, like a model; `home.outside` is set for that |
 | `eye.leave(on)` | outside or in again; `eye.left = (on) => {}` hears of it |
-| `eye.asideTo`, `eye.upTo` | the part of the picture that something of the page covers, at the side and from below: 0.27 for a sheet over the lower quarter. Whoever is there stands in the middle of the rest |
+| `eye.asideTo`, `eye.upTo` | the part of the picture that something of the page covers, at the side and from below: 0.27 for a sheet over the lower quarter. The eye turns until whoever is there stands in the middle of the rest |
 | `eye.view(aspect)` | `{ matrix, eye, ahead, right, above, high }`: the matrix for `home.prepare`, where it is, and its axes. `Eye.ray(view, x, y)` is the way into the picture at a point, x and y from -1 to 1, for `home.pick` |
 | `eye.enter(home)` | into another home |
 
-The face is always in the picture, with some room above it. Where a wall leaves no room to go further back, the eye looks a little past the middle of the figure: first the face counts, then the hips, the knees, and the feet last. At somebody in the bath it looks more steeply, over the edge. It does not go into the empty room inside a bath or under a table, and it avoids places where something large stands right in front of it.
+The face is always in the picture, with some room above it. Where a wall leaves no room to go further back, the eye looks a little past the middle of the figure: first the face counts, then the hips, the knees, and the feet last. At somebody in the bath it looks more steeply, over the edge. At a table it looks at the hands too, over the table, and not at the legs under it. It looks past cupboards that would hide a side of somebody. It does not go into the empty room inside a bath or under a table, and it avoids places where something large stands or hangs right in front of it.
 
 While somebody lies on the floor the eye is 1.2 to 1.6 m high. When they fall it keeps its height and rises from there, also when they roll against a wall. Only where there is no room above them on the side a visitor has just turned it to, for example in a curtain, it is lower for up to a second.

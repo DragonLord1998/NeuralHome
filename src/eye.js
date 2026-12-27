@@ -11,7 +11,7 @@ const HIGH = 0.38, // tangent of half the angle that the picture is high
   FILLS = 0.7, // and this much of the picture is filled
   NEAREST = 0.55, // metres
   EDGE = 0.06, // metres it keeps away from furniture
-  THICK = { plant: 0.6, curtain: 1 }, // how much of their width hides what is behind
+  THICK = { plant: 0.6, curtain: 1, lamp: 1 }, // how much of their width hides what is behind
   LEAVE = 6.5, // further away than this one is outside
   MODEL = [8, 30], // how far away outside
   ALONE = 4, // seconds after the last turn by hand until it looks for a good place by itself
@@ -32,15 +32,16 @@ const HIGH = 0.38, // tangent of half the angle that the picture is high
   SOON = 0.35, // seconds: it looks for a place for where somebody who falls will be then
   LET_GO = 0.25, // seconds after the last turn by hand until it does that
   ASIDE = 2, // so much worse is a view if the eye has to look half a picture past the figure to have the face in it
+  BESIDE = 0.08, // metres
   NEARBY = 10, // so much worse is a view if something right in front of the eye fills the picture
   // places of the picture, x and y from -1 to 1, where nothing should stand close to the eye
-  FRONT = [-0.92, -0.62, -0.32, 0.32, 0.62, 0.92].flatMap((x) => [-0.75, -0.3, 0.2, 0.7].map((y) => [x, y])),
+  FRONT = [-0.92, -0.62, -0.32, 0.32, 0.62, 0.92].flatMap((x) => [-0.75, -0.3, 0.2, 0.6, 0.92].map((y) => [x, y])),
   // what one wants to see of somebody, and how much it matters: the head first and then the middle
   SIGHTS = { head: 3, hips: 3, chest: 2, shin_l: 1, shin_r: 1, foot_l: 1, foot_r: 1 };
 
 const sights = (places) => Object.entries(SIGHTS).flatMap(([role, weight]) => (places[role] ? [[places[role], weight]] : []));
 
-// What has to be in the picture, the most important first: some room above the face, the face, the middle, the knees and at last the feet.
+// What has to be in the picture, the most important first: some room above the face, the face, the middle, hands at work, knees, and feet last.
 // points: the same as for standing(), head and middle first
 function framed(points) {
   const [[head], [hips], ...rest] = points,
@@ -49,16 +50,22 @@ function framed(points) {
     legs = rest
       .filter(([, weight]) => weight <= 1)
       .sort((a, b) => Math.hypot(...a[0].map((v, i) => v - head[i])) - Math.hypot(...b[0].map((v, i) => v - head[i])));
-  return [[head.map((v, i) => v + (way[i] / long) * CROWN), 6], ...points.slice(0, 2), ...legs];
+  return [[head.map((v, i) => v + (way[i] / long) * CROWN), 6], ...points.slice(0, 2), ...rest.filter(([, weight]) => weight >= 2), ...legs];
 }
 
-// Whom one sees standing there: [place, how much it matters], head first, then the middle
-export function standing([x, , z], front, up = 0) {
+// Whom one sees standing there: [place, how much it matters], head first, then the middle, and the legs last. Shoulders and hips on both sides,
+// else a cupboard could hide one half of them. hands: where they are at work
+export function standing([x, , z], front, up = 0, hands = null) {
   const side = [0.12 * Math.cos(front), -0.12 * Math.sin(front)],
     at = (h, s = 0) => [x + side[0] * s, up + h, z + side[1] * s];
   return [
     [at(1.6), 3],
-    [at(0.95), 3],
+    [at(0.95), 2],
+    ...[1.6, -1.6].flatMap((s) => [
+      [at(1.38, s), 1.5],
+      [at(0.95, s), 1.5],
+    ]),
+    ...(hands ? [[hands, 2]] : []),
     [at(0.5, 1), 1],
     [at(0.5, -1), 1],
     [at(0.1, 1), 1],
@@ -66,9 +73,15 @@ export function standing([x, , z], front, up = 0) {
   ];
 }
 
+// where somebody has their hands at work, if that is close to where they are then
+const hands = ({ stand, seat = [stand[0], 0, stand[1]], touch, fetch }) =>
+  touch && !fetch && Math.hypot(touch[0] - seat[0], touch[2] - seat[2]) < 0.8 ? [touch[0], touch[1] + 0.1, touch[2]] : null;
+const atTable = (use) => !!use.seat && !use.lie && !!hands(use);
+
 // The same for the place where somebody will be who uses a thing: use, see docs/format.md
-export function using({ stand, seat0, seat = seat0, lie, step }) {
-  if (!seat) return standing([stand[0], 0, stand[1]], stand[2], step?.y || 0);
+export function using(use) {
+  const { stand, seat0, seat = seat0, lie, step } = use;
+  if (!seat) return standing([stand[0], 0, stand[1]], stand[2], step?.y || 0, hands(use));
   const [x, y, z, a] = seat,
     at = (ahead, up, side = 0) => [x + Math.sin(a) * ahead + Math.cos(a) * side, Math.max(0.08, up), z + Math.cos(a) * ahead - Math.sin(a) * side];
   if (lie && step)
@@ -90,13 +103,19 @@ export function using({ stand, seat0, seat = seat0, lie, step }) {
       [at(-0.85, y + 0.1, 0.1), 1],
       [at(-0.85, y + 0.1, -0.1), 1],
     ];
+  // at a table one wants to see what the hands do, and not the legs under it
+  const table = atTable(use),
+    legs = table ? 0 : 1;
   return [
     [at(0, y + 0.72), 3],
-    [at(0, y + 0.15), 3],
-    [at(0.45, y + 0.06, 0.1), 1],
-    [at(0.45, y + 0.06, -0.1), 1],
-    [at(0.5, y - 0.35, 0.1), 1],
-    [at(0.5, y - 0.35, -0.1), 1],
+    [at(0, y + 0.15), table ? 0.5 : 3],
+    [at(0.03, y + 0.5, 0.18), 1.5],
+    [at(0.03, y + 0.5, -0.18), 1.5],
+    ...(table ? [[hands(use), 3]] : []),
+    [at(0.45, y + 0.06, 0.1), legs],
+    [at(0.45, y + 0.06, -0.1), legs],
+    [at(0.5, y - 0.35, 0.1), legs],
+    [at(0.5, y - 0.35, -0.1), legs],
   ];
 }
 
@@ -114,6 +133,7 @@ export class Eye {
       asideTo: 0, // so much of the picture, to the side and from below, is covered by something of the page: the figure stands in the rest
       up: 0,
       upTo: 0,
+      level: HEIGHTS[0], // the best angle to look down, for what they do now
       tilt: [0, 0], // so far it looks past the middle of the figure, as parts of the picture, see fitting()
       outside: false,
       alone: ALONE,
@@ -163,7 +183,7 @@ export class Eye {
       whole = ({ at: [x, y, z], size: [w, h, d], turn }, k = 1) => [x, y + h / 2, z, w * k, h, d * k, turn];
     this.boxes = plan.things
       .flatMap((t) => t.boxes || [])
-      // leaves and curtains stop nobody, but one cannot look through them
+      // leaves, curtains and hanging lamps stop nobody, but one cannot look through them
       .concat(plan.things.filter((t) => t.kind in THICK).map((t) => whole(t, THICK[t.kind])))
       .map(solid);
     // a bath, a table or a shelf as a whole: the eye does not go into the empty room between its walls either
@@ -190,6 +210,8 @@ export class Eye {
     const use = this.home.things[thing]?.uses.find((u) => u.do === what);
     this.stays = ['in', 'loop', 'once'].includes(phase) ? `${thing} ${what}` : null;
     this.spot = use && (phase === 'in' || phase === 'once') ? using(use) : null;
+    this.work = use && this.stays ? hands(use) : null;
+    this.level = use && atTable(use) ? HEIGHTS[1] : HEIGHTS[0]; // at what lies on a table it looks down a little
   }
 
   // may the eye be here?
@@ -293,21 +315,19 @@ export class Eye {
   // the same for an eye that stays so high over the floor: the closer it is, the more steeply it looks down
   above(high) {
     for (let far = this.now; far > NEAREST; far *= 0.9) {
-      const pitch = this.down(high, this.at, far, this.up, PASSING);
+      const pitch = this.down(high, this.at, far, PASSING);
       if (this.reach(this.away({ yaw: this.yaw, pitch }), far, 0.1, this.at, this.room) > far - 0.11) return far;
     }
     return 0;
   }
 
   // Everything about one picture: the eye on this side of what it looks at, so far away. aside, up: the part of the picture that a sheet covers,
-  // so the figure stands in the middle of the rest
+  // so the figure stands in the middle of the rest. The eye turns for that and stays where it is: lower, it would look at the edge of a table
   look(at, out, far, aside = this.asideTo, up = this.upTo) {
     const high = this.high(this.aspect),
       ahead = out.map((v) => -v),
-      right = norm(cross(ahead, [0, 1, 0])),
-      above = cross(right, ahead),
-      to = add(add(at, right, aside * high * this.aspect * far), above, -up * high * far);
-    return { eye: add(to, out, far), ahead, right, above, high, aspect: this.aspect };
+      right = norm(cross(ahead, [0, 1, 0]));
+    return this.tilted({ eye: add(at, out, far), ahead, right, above: cross(right, ahead), high, aspect: this.aspect }, [aside, -up]);
   }
 
   // The same eye, looking a little to the side and upwards: by so many halves of the picture
@@ -358,17 +378,14 @@ export class Eye {
     return all;
   }
 
-  // How steeply it looks down at a place when it is so high over the floor and so far away. Where something covers the lower part of the
-  // picture the eye is lower than its angle says, see look()
-  down(high, at, far, up = this.upTo, most = STEEPEST) {
-    const k = up * this.high(this.aspect),
-      steep = (high - at[1]) / Math.max(far, NEAREST) / Math.hypot(1, k);
-    return clamp(Math.asin(clamp(steep, -1, 1)) + Math.atan(k), 0, most);
+  // how steeply it looks down at a place when it is so high over the floor and so far away
+  down(high, at, far, most = STEEPEST) {
+    return clamp(Math.asin(clamp((high - at[1]) / Math.max(far, NEAREST), -1, 1)), 0, most);
   }
 
   // metres over the floor, now
   get height() {
-    return this.at[1] + this.back * (Math.sin(this.pitch) - this.up * this.high(this.aspect) * Math.cos(this.pitch));
+    return this.at[1] + this.back * Math.sin(this.pitch);
   }
 
   // places for the eye all round somebody: back to the wall, and a part of the way
@@ -420,7 +437,7 @@ export class Eye {
       if (this.within(eye)) continue;
       const up = (body[0] * Math.sin(yaw) + body[2] * Math.cos(yaw)) / (Math.hypot(body[0], body[2]) || 1), // from the feet one sees no face
         face = lying ? 2.5 * Math.min(0, up + 0.3) : front === null ? 0 : 0.9 * Math.cos(yaw - front - 0.5 * Math.sign(Math.sin(yaw - front))),
-        steep = low ? 1.5 * Math.abs(over - ABOVE[0]) : flat ? 1.5 * Math.abs(pitch - LYING) : 1.2 * (pitch - HEIGHTS[0]);
+        steep = low ? 1.5 * Math.abs(over - ABOVE[0]) : flat ? 1.5 * Math.abs(pitch - LYING) : 1.2 * Math.abs(pitch - this.level);
       let score =
         (1.4 * far) / this.far -
         3 * Math.max(0, 0.6 - far / this.far) +
@@ -439,7 +456,8 @@ export class Eye {
         missing = this.outsideOf(v, frame);
       score -= (low ? 0.8 : 0.35) * missing;
       if (score + 6 < most) continue; // whatever is seen from there, it cannot win
-      const seen = this.shows(v.eye, points, boxes);
+      // also from a little to the left and to the right: right at the edge of a cupboard one step would hide everything
+      const seen = Math.min(...(low ? [0] : [-BESIDE, BESIDE]).map((d) => this.shows(add(v.eye, v.right, d), points, boxes)));
       score += 6 * seen;
       if (low) score -= 4 * (1 - this.shows(v.eye, main, boxes)); // of somebody who falls one wants to see head and body
       if (score < most) continue;
@@ -511,7 +529,7 @@ export class Eye {
     // the height counts, not the angle: else it would sink with them
     if (this.alone > LET_GO) this.over = clamp(this.over, Math.min(...ABOVE), Math.max(...ABOVE));
     const high = height + (this.over - height) * soft(7);
-    if (this.low) this.pitch = this.down(high, this.at, this.back, this.up, PASSING);
+    if (this.low) this.pitch = this.down(high, this.at, this.back, PASSING);
     if (this.best) {
       this.yaw += (this.best.yaw - this.yaw) * soft(this.low ? 5 : 1.8);
       if (this.low) this.best.pitch = this.pitch;
@@ -526,7 +544,12 @@ export class Eye {
     this.back += (free - this.back) * soft(free < this.back ? 18 : 4);
     const whole = figure && !this.low && !this.outside && this.home.places.head,
       to = whole
-        ? this.fitting(this.look(this.at, this.away(this), this.back, this.aside, this.up), framed(sights(this.home.places)), this.aside, this.up)
+        ? this.fitting(
+            this.look(this.at, this.away(this), this.back, this.aside, this.up),
+            framed([...sights(this.home.places), ...(this.work ? [[this.work, 2]] : [])]),
+            this.aside,
+            this.up,
+          )
         : [0, 0];
     this.tilt = this.tilt.map((v, i) => v + (to[i] - v) * soft(4));
   }
@@ -551,8 +574,9 @@ export class Eye {
       v = this.look(at, this.away(o), this.best ? this.best.near : this.back),
       // where they are now, and where that is on the floor: somebody who falls is there in a moment
       all = [...points, ...points.map(([p, weight]) => [soon([p[0], Math.min(p[1], 0.15), p[2]]), weight])],
-      most = all.filter(([, weight]) => weight > 1);
-    if (this.shows(v.eye, most, boxes) > 0.99 && !this.outsideOf(v, most.slice(0, most.length / 2))) return;
+      most = all.filter(([, weight]) => weight > 1),
+      room = this.best || this.height > this.over - 0.3; // for the eye above them. In a curtain there is none, and it looks for another place
+    if (room && this.shows(v.eye, most, boxes) > 0.99 && !this.outsideOf(v, most.slice(0, most.length / 2))) return;
     this.best = this.choose(all, null, at);
     if (!this.best.all) this.lost = -LOST; // there is nothing better for the moment, but they still move
     this.near = this.best.near;
