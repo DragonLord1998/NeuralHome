@@ -112,7 +112,7 @@ export class Home {
         flow: [0, 0, 0, 0],
         owner: [0, 0, 0, 0],
         shower: shower ? [...shower.at, shower.wide] : [0, 0, 0, 0],
-        far: [viewEnds(this.plan), 1, 0, 0],
+        far: [1, 0, 0, 0],
         bath: bath ? [...bath.at, bath.empty, 0] : [0, 0, 0, 0],
         half: bath ? bath.half.flat() : [0, 0, 0, 0],
         high: bath ? [...bath.high, bath.tap, taps.length] : [9, 10, TAPS, taps.length],
@@ -478,7 +478,7 @@ export class Home {
   }
 
   adapt(eye, dt) {
-    if (this.outside) return void (this.pupil = this.frame.far[1] = 1);
+    if (this.outside) return void (this.pupil = this.frame.far[0] = 1);
     if ((this.adaptT = (this.adaptT || 0) - dt) < 0 || dt === 0) {
       this.adaptT = 0.25;
       const six = this.sixLights(eye);
@@ -486,7 +486,7 @@ export class Home {
       this.pupilTo = clamp((0.3 / Math.max(0.02, 2 * bright(this.frame.wall))) ** 0.45, 0.7, 1.7);
     }
     this.pupil += (this.pupilTo - this.pupil) * (dt === 0 ? 1 : 1 - Math.exp(-dt * 2.5));
-    this.frame.far[1] = 1 / this.pupil;
+    this.frame.far[0] = 1 / this.pupil;
   }
 
   // ---- once a picture, before the render pass: time goes on by frame.dt seconds, and everything is written to the card ----
@@ -692,18 +692,6 @@ function openingBox(o) {
     b = o.thick / 2 + 0.1,
     [x, z] = o.along === 'x' ? [a, b] : [b, a];
   return [o.at[0] - x, o.at[1] - z, o.at[0] + x, o.at[1] + z];
-}
-
-// the direction that is furthest from where any window looks; from a balcony one sees further round
-function viewEnds({ windows, openings }) {
-  const looks = windows.map((w) => ({
-      to: Math.atan2(-w.half[2], w.half[0]) + (w.at[0] * w.half[2] - w.at[2] * w.half[0] > 0 ? Math.PI : 0),
-      more: openings.find((o) => o.id === w.id)?.kind === 'slider' ? 0.4 : 0,
-    })),
-    off = (a) => Math.min(9, ...looks.map((w) => Math.abs(Math.atan2(Math.sin(a - w.to), Math.cos(a - w.to))) - w.more));
-  let best = 0;
-  for (let a = 0; a < 6.28; a += 0.0873) if (off(a) > off(best) + 1e-6) best = a;
-  return best;
 }
 
 // a curtain is pulled out from where it hangs at the side

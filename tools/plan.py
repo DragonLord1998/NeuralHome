@@ -153,9 +153,25 @@ def reachable(free, start):
     return seen
 
 
-def proxies(t):
+def own_boxes(t):
+    """boxes in the frame of the thing: those of the layout, or else what follows from its size"""
+    w, h, d = t["size"]
+    if t["proxy"]:
+        yield from t["proxy"]
+    elif t["kind"] in ("table", "desk"):  # one can sit with the legs under it
+        yield 0, h - 0.02, 0, w, 0.04, d, 0.01
+        for x in (-1, 1):
+            for z in (-1, 1):
+                yield x * (w / 2 - 0.05), h / 2 - 0.02, z * (d / 2 - 0.05), 0.05, h - 0.04, 0.05, 0.01
+    elif t["kind"] == "plant" and t["block"]:  # leaves give way, the pot does not
+        yield 0, 0.18, 0, 0.6 * w, 0.36, 0.6 * d, 0.03
+    elif t["block"] or t["kind"] == "cupboard":
+        yield 0, h / 2, 0, w, h, d, 0.01
+
+
+def boxes(t):
     _, _, _, across, front = rectangle(*t["at"], t["turn"], 1, 1)
-    for x, y, z, w, h, d, round_ in t["proxy"]:
+    for x, y, z, w, h, d, round_ in own_boxes(t):
         u, v = np.array(t["at"]) + across * x + front * z
         px, pz = place(u, v)
         yield [px, r(t["y"] + y), pz, r(w), r(h), r(d), r(t["turn"]), r(round_)]
@@ -235,8 +251,9 @@ def things():
                 u["acts"] = moves
         if t["cover"]:
             o["cover"] = t["cover"]
-        if t["proxy"]:
-            o["boxes"] = list(proxies(t))
+        solid = list(boxes(t))
+        if solid:
+            o["boxes"] = solid
         yield o
     for name, title, room, hinge, angle, s, handle in L.DOORS:
         o, middle, wall, flat = opening(name)

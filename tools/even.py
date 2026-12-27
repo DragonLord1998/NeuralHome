@@ -10,8 +10,24 @@ import sys
 import numpy as np
 from scipy.spatial import cKDTree
 
+import layout as L
+
 NARROW = 0.008  # metres: a face lower than this is a bevel
 ROUND = 0.045  # how far to look for faces to take the light from
+DARK = 0.004
+
+
+def open_doors(light, g, groups):
+    """the inside of a cupboard door is dark while it is shut, but it is seen when it stands open: then it gets most of what its outside gets"""
+    hinges, n = {(t["id"], p["id"]) for t in L.THINGS if t["kind"] != "window" for p in t["parts"] if p["kind"] == "hinge"}, 0
+    for k, (_, thing, part) in enumerate(groups):
+        on = np.flatnonzero(g == k)
+        lit = on[light[on].sum(1) > DARK]
+        if (thing, part) in hinges and len(lit):
+            most = 0.6 * np.percentile(light[lit], 70, axis=0)
+            n += int((light[on].sum(1) < most.sum()).sum())
+            light[on] = np.maximum(light[on], most)
+    return n
 
 
 def main(scene, file):
@@ -28,6 +44,7 @@ def main(scene, file):
     thin = used & (size < NARROW)
     wide = used & (size >= NARROW) & (flat == 0)
     light = np.concatenate([q["day"], q["lamp"]], 1).astype(np.float64)
+    lit = light.sum(1) > DARK
     new, done = light.copy(), 0
     for k in np.unique(g):
         a, b = np.nonzero(thin & (g == k))[0], np.nonzero(wide & (g == k))[0]
@@ -38,11 +55,13 @@ def main(scene, file):
         ok = np.isfinite(d)
         j = np.where(ok, j, 0)
         same = (n[a][:, None] * n[b][j]).sum(-1)
+        ok &= lit[b][j]  # not from faces that lie hidden inside of something
         w = np.exp(-((d / 0.018) ** 2), where=ok, out=np.zeros_like(d)) * np.maximum(same, 0) ** 2 * ok
         all_ = w.sum(1)
         good = all_ > 1e-3
         new[a[good]] = (light[b][j[good]] * w[good][..., None]).sum(1) / all_[good][:, None]
         done += int(good.sum())
+    done += open_doors(new, g, [tuple(map(str, k)) for k in s["groups"]])
     out = {k: q[k] for k in q.files}
     d = q["day"].shape[1]
     print(

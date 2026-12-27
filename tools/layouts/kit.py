@@ -30,7 +30,7 @@ def part(name, kind, axis, pivot, a, b, label=("Open", "Close"), title=None, bac
 def thing(name, title, kind, room, at, turn, size, uses=(), parts=(), proxy=(), block=True, on=None, y=0.0, small=False, look=None, cover=None):
     """at: middle of its foot in the plan. size: width, height, depth seen from its front. block: one has to walk round it.
     on: what it stands on. small: can be picked up. proxy: boxes for collisions, in the thing's own frame:
-    (x, y, z of the middle, w, h, d, rounding), y up from its foot, z to its front. look: which piece of furniture is
+    (x, y, z of the middle, w, h, d, rounding), y up from its foot, z to its front; without them plan.py takes its size. look: which piece of furniture is
     drawn (meshes.py). cover: only beds: colour of the blanket (light, not sRGB) and height of the mattress it lies on."""
     THINGS.append(
         dict(

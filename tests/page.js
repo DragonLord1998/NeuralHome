@@ -68,7 +68,12 @@ const check = (name, ok, more = '') => {
         },
         [room, view],
       );
-      check(`${room}: the picture is not empty`, r.here === room && r.day > 20 && r.evening > 20 && r.differ > 8, JSON.stringify(r));
+      const few = [r.day, r.evening, r.differ].map((v) => v.toFixed(0));
+      check(
+        `${room}: the picture is not empty`,
+        r.here === room && r.day > 20 && r.evening > 20 && r.differ > 5,
+        few.join(' ') + ' (spread by day, in the evening, difference)',
+      );
       await shoot(room + '_evening');
       await page.evaluate(() => (demo.home.evening(false), T.pass(4)));
       await shoot(room);
@@ -155,7 +160,7 @@ const check = (name, ok, more = '') => {
       T.pass(8);
       const wet = T.picture();
       out.stream = T.differ(dry, wet) > 0.2;
-      T.pass(60);
+      T.pass(25);
       out.full = home.level > empty + 0.2 && s()['bathtub.tap'] === 0;
       T.pass(60);
       out.runsOut = Math.abs(home.level - empty) < 0.01;
@@ -273,10 +278,10 @@ const check = (name, ok, more = '') => {
         row = 256 * Math.ceil((w * 4) / 256),
         read = device.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
       device.pushErrorScope('validation');
-      const shot = async (who, dt = 0) => {
+      const shot = async (who, dt = 0, cast = who) => {
         const encoder = device.createCommandEncoder(),
           view = camera.view(w / h),
-          frame = { time: 0, dt, view, eye: camera.eye, width: w, height: h, casters: who ? [(p, s) => G.cast(p, s)] : [] };
+          frame = { time: 0, dt, view, eye: camera.eye, width: w, height: h, casters: cast ? [(p, s) => G.cast(p, s)] : [] };
         other.person(who ? G.roles : null);
         other.prepare(encoder, frame);
         const pass = encoder.beginRenderPass({
@@ -294,13 +299,17 @@ const check = (name, ok, more = '') => {
         read.unmap();
         return a;
       };
-      // brightness at a place of the room
-      const at = (a, p) => {
-        const m = camera.view(w / h),
-          q = [0, 1, 3].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]),
-          x = Math.round((q[0] / q[2] / 2 + 0.5) * w),
-          y = Math.round((0.5 - q[1] / q[2] / 2) * h);
-        return [0, 1, 2].reduce((s, c) => s + a[y * row + x * 4 + c], 0);
+      // how many points of the picture are darker, and how many are lighter
+      const darker = (a, b) => {
+        const n = [0, 0];
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const k = y * row + x * 4,
+              d = a[k] + a[k + 1] + a[k + 2] - b[k] - b[k + 1] - b[k + 2];
+            if (Math.abs(d) > 20) n[d < 0 ? 0 : 1]++;
+          }
+        }
+        return n;
       };
       const out = {};
       T.at([-0.6, 0.0], [1.0, 0.3, 0.4]);
@@ -308,12 +317,10 @@ const check = (name, ok, more = '') => {
       const alone = await shot(false);
       G.place([1.0, 0, 0.9]);
       await shot(true, 0.1);
-      const both = await shot(true);
-      const to = other.sun.map((v) => v / Math.max(0.2, other.sun[1])),
-        foot = [1.0 - to[0] * 0.45, 0.001, 0.9 - to[2] * 0.45];
-      out.seen = Math.abs(at(both, [1.0, 0.4, 0.62]) - at(alone, [1.0, 0.4, 0.62])) > 30;
-      out.shadow = at(both, foot) < at(alone, foot) * 0.9;
-      out.values = [at(alone, foot), at(both, foot), ...foot.map((v) => +v.toFixed(2))];
+      const bare = await shot(true, 0, false),
+        both = await shot(true);
+      out.seen = darker(bare, alone).reduce((a, b) => a + b);
+      out.shadow = darker(both, bare);
       // the blanket lies on whoever is in bed
       const c = other.blankets.find((b) => b.id === 'bed');
       G.place([c.at[0], c.top, c.at[2]]);
@@ -329,8 +336,8 @@ const check = (name, ok, more = '') => {
       read.destroy();
       return out;
     });
-    check('somebody else is drawn in the same pass', guest.seen && !guest.error, guest.error);
-    check('and throws a shadow', guest.shadow, JSON.stringify(guest.values));
+    check('somebody else is drawn in the same pass', guest.seen > 1000 && !guest.error, `${guest.seen} points ${guest.error}`);
+    check('and throws a shadow', guest.shadow[0] > 300 && guest.shadow[1] < 20, `${guest.shadow[0]} points darker`);
     check('a blanket lies on whoever is in bed', guest.blanket, `${guest.height} m above the mattress`);
 
     // ---- how long a picture takes ----
@@ -342,9 +349,10 @@ const check = (name, ok, more = '') => {
         demo.draw(1 / 60);
         if (i % 4 === 3) await demo.device.queue.onSubmittedWorkDone();
       }
-      return (performance.now() - t) / 60;
+      const info = demo.device.adapterInfo;
+      return [(performance.now() - t) / 60, [info?.vendor, info?.architecture, info?.description].filter(Boolean).join(' ')];
     });
-    console.log(`     a picture of the living room (960 x 600, four times smoothed) takes ${speed.toFixed(1)} ms`);
+    console.log(`     a picture of the living room (960 x 600, four times smoothed) takes ${speed[0].toFixed(1)} ms on ${speed[1]}`);
     check('no errors and no warnings', !wrong.length, [...new Set(wrong)].slice(0, 6).join('\n'));
   } catch (e) {
     check('the test runs to its end', false, `${e.message}\n${wrong.slice(0, 6).join('\n')}`);

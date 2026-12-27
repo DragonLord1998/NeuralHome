@@ -53,10 +53,8 @@ class Flat:
         rows = [b for t in self.things.values() if t["id"] not in without for b in t.get("boxes", ())]
         if walls:
             for x0, z0, x1, z1, high, thick in self.plan["walls"]:
-                a, b = np.array([x0, z0]), np.array([x1, z1])
-                rows.append(
-                    [*((a + b) / 2)[[0]], high / 2, (z0 + z1) / 2, float(np.hypot(*(b - a))), high, thick, float(np.arctan2(z0 - z1, x1 - x0)), 0]
-                )
+                long, turn = float(np.hypot(x1 - x0, z1 - z0)), float(np.arctan2(z0 - z1, x1 - x0))
+                rows.append([(x0 + x1) / 2, high / 2, (z0 + z1) / 2, long, high, thick, turn, 0])
         rows = np.array(rows, float).reshape(-1, 8)
         if near is not None:
             d = np.asarray(near, float) - rows[:, [0, 2]]

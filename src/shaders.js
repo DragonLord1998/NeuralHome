@@ -21,7 +21,7 @@ struct Home {
   half: vec4f,                        // half the size of the water, down where it is low and up where it is high
   high: vec4f,                        // the two heights this belongs to, the tap that fills it, number of taps
   shower: vec4f,                      // where it comes out, half its width
-  far: vec4f,                         // what lies outside: the direction its picture ends in, how much brighter it is shown than the rooms
+  far: vec4f,                         // what lies outside: how much brighter it is shown than the rooms
   flow: vec4f,                        // how far the taps are on
   owner: vec4f,                       // the part each tap belongs to, for what the water mirrors
   taps: array<vec4f, ${TAPS}>,        // where water comes out, and how deep it falls
@@ -146,11 +146,11 @@ fn under(p: vec3f, n: vec3f) -> f32 {
 }
 // what lies outside: a picture for the day and one for the evening
 fn view(d: vec3f) -> vec3f {
-  let round = H.far.x - fract((H.far.x - atan2(d.x, d.z)) / 6.2831853) * 6.2831853;   // the picture ends where no window looks
-  let turn = round / 2.27 + 0.5;
+  let turn = atan2(d.x, d.z) / 3.1415927 + 0.64;                          // once there and once back is the whole round, so nothing ends anywhere
   let there = 1.0 - abs(1.0 - fract(turn * 0.5) * 2.0);
-  let v = clamp(0.418 - atan2(d.y, length(d.xz)) / 1.28, 0.004, 0.996);
-  return mix(textureSampleLevel(views, once, vec2f(there, v), 1, 0.0).rgb * 0.8, textureSampleLevel(views, once, vec2f(there, v), 0, 0.0).rgb * 1.5, H.up.w) * H.far.y;
+  let v = 0.418 - atan2(d.y, length(d.xz)) / 1.77;
+  let at = vec2f(there, clamp(v, 0.004, 0.996)); let soft = clamp(max(v - 0.996, 0.004 - v) * 150.0, 0.0, 9.0);   // further down it is only green
+  return mix(textureSampleLevel(views, once, at, 1, soft).rgb * 0.8, textureSampleLevel(views, once, at, 0, soft).rgb * 1.5, H.up.w) * H.far.x;
 }
 // what a shining surface shows: the window, the lamps, and the light of the room
 fn mirrored(p: vec3f, r: vec3f, rough: f32, near: vec3f, q: Part) -> vec3f {

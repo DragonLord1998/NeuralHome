@@ -49,6 +49,7 @@ h1,
 button,
 #things {
   background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
   backdrop-filter: blur(12px);
 }
 h1 {

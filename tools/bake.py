@@ -343,7 +343,8 @@ def sheets(d):
     return out
 
 
-def run(scene, P, N, air, away, rays, block=60000):
+def run(scene, P, N, air, away, rays):
+    block = 60000 if wp.get_device().is_cuda else 4000  # so many points at a time
     mesh, fn, fc = scene.mesh(away)
     mids, us, hs, intos, sun, light, lat, lform, _ = lights()
     day, lamp, beam = np.zeros((len(P), 3), np.float32), np.zeros((len(P), len(L.LAMPS)), np.float32), np.zeros((len(P), 3), np.float32)

@@ -67,11 +67,24 @@ npm install playwright && npx playwright install chromium
 node tests/page.js                           # uses the flat in a browser
 ```
 
-MEASURED
+Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, Chromium 1260 of Playwright, Linux):
+
+| | |
+|---|---|
+| To load | 5.5 MB for the flat and 5.9 MB of pictures |
+| Until the page can be used, files on the same computer | 3 to 4 s |
+| A picture of the living room, 960 x 600, smoothed four times | 14 ms |
+| Page test | 55 checks, 27 s |
+| Python tests | 7 tests, about a minute; every way between all places where something is used |
 
 ## Still open
 
-OPEN
+- Tried in Chromium on Linux only, with a mouse and with simulated touch. Safari, Firefox and real phones have not been tried.
+- The light is worked out beforehand. A thing that moves keeps the light of its old place, and an open fridge or oven does not light the room.
+- Mirrors show the window, the lamps and the brightness of the room, but neither furniture nor people.
+- Only what stands within about 1.5 m of one person throws a moving shadow.
+- There is no sound.
+- The way finder knows the doors as open. The demo opens them on the way; a character has to do the same.
 
 ## The Neural series
 
