@@ -266,6 +266,25 @@ class Disturbed(unittest.TestCase):
         self.assertEqual(life.told("act"), ["in", "loop", "out"])
         self.assertEqual(life.told("doing")[-1], None)
 
+    def test_a_push_goes_where_the_floor_is_free(self):
+        """of three directions the one in which the next wall or table is furthest away; what is further than a fall is long does not count"""
+        life, other = Life(), 0
+        for place in ((1.9, 1.7), (0.2, 1.2), (-1.8, -1.2)):
+            life.body.place(*place, 0)
+            at = life.flat.near(place)
+            for a in np.arange(8) * math.pi / 4:
+                ways = [np.array([math.sin(a + b), 0.1, math.cos(a + b)]) for b in (0, math.pi / 2, -math.pi / 2)]
+                free = []
+                for x, _, z in ways:
+                    steps = np.arange(0, 1.81, 0.01)[:, None] * np.array([x, z]) + at
+                    free.append(next((k for k, p in enumerate(steps) if not life.flat.is_free(p)), 181) / 100)
+                best = next(k for k, w in enumerate(ways) if w is life.r.freest(ways))
+                self.assertGreater(free[best], max(free) - 0.12, (place, a))
+                other += best > 0
+                if min(free) > 1.8:
+                    self.assertEqual(best, 0)
+        self.assertGreater(other, 3)  # the first is not always the best
+
     def test_out_of_the_furniture(self):
         life = Life()
         t = life.flat.things["dining_table"]

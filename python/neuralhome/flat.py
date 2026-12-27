@@ -146,6 +146,11 @@ class Flat:
         """can one walk straight from a to b"""
         return self.roomy(a, b) > 0
 
+    def open_floor(self, at, way, far):
+        """metres one can go from here in this direction (x, z) before something stands there: `far` at most, in steps of 0.1"""
+        way = np.asarray(way, float) / max(np.hypot(*way), 1e-6)
+        return next((float(d) for d in np.arange(far, 0, -0.1) if self.seen(at, at + d * way)), 0.0)
+
     def slide(self, a, b):
         """from a towards b, along walls and furniture"""
         a, b = self.near(a), np.asarray(b, float)

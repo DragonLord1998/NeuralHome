@@ -24,6 +24,7 @@ while True:
 | `begin()` | back to the start, when something is stuck |
 | `touched()` | say it when a visitor pushes or touches them: they wait again, and wake up. `resident.held = True` while a hand holds them |
 | `surround()` | gives the character the boxes around it. Say it before a push; on the way and after a fall it happens by itself |
+| `freest(ways)` | of several directions `(x, y, z)` for a push the one with the most free floor, up to the 1.8 m that somebody needs who falls; of several alike the first |
 | `parts[thing, part] = to` | a door, a tap or a lamp was moved by somebody else |
 | `lift` | metres: the floor under the feet is so much higher than that of the room, in the bath. Whoever draws the character adds it, and takes it away from places that are given to the character |
 | `asleep`, `errand` | how things are. `errand.use`, `errand.phase`, `errand.holds`: which use, how far, and the name of what is in the hand |

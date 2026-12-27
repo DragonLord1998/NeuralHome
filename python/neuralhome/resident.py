@@ -22,6 +22,7 @@ SLEEPS = ("bed_sleep", "sleep_side", "sleep_restless")
 DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls asleep
 STANDS = 1.5  # seconds until they step out of something they were pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
+FALLS = 1.8  # metres of floor that somebody needs who is pushed over
 RISES = 0.4  # metres a second: the floor under the feet after a push in the bath, or out of it
 
 
@@ -224,6 +225,12 @@ class Resident:
     def around(self, at, without=()):
         """boxes close to (x, z), as seen from the floor under their feet: rows of x, y, z, width, height, depth, angle"""
         return self.flat.boxes(at[:2], REACH, True, without)[:, :7] - [0, self.lift, 0, 0, 0, 0, 0]
+
+    def freest(self, ways):
+        """Which of these directions (x, y, z) to push them in: where the most floor is free, as far as somebody needs it who falls. Of several
+        alike the first"""
+        at = self.flat.near(self.character.place_and_heading[:2])
+        return max(ways, key=lambda way: self.flat.open_floor(at, (way[0], way[2]), FALLS))
 
     def surround(self):
         """The character hears what stands around them; call it before a push. What they sit or lie on does not count"""
