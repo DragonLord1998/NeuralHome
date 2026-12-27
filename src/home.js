@@ -1,6 +1,7 @@
 // A furnished home on the page: createHome loads it, draws it into a render pass that somebody else has opened, and lets its things be used.
 // The plan (home/<name>.json) says where everything is, the mesh beside it (<name>.bin) how it looks. docs/interface.md lists the functions.
-import { Blanket } from './blanket.js';
+import { BedBlanket } from './bed.js';
+import { Cushions, surfaces } from './cushion.js';
 import { createDrawing } from './draw.js';
 import { add, cameraOf, clamp, dist, dot, level, norm, sub, turned } from './math.js';
 import { personOf } from './person.js';
@@ -73,7 +74,9 @@ export class Home {
     this.pupil = this.pupilTo = 1;
     this.level = plan.water.bath?.empty ?? 0; // height of the water in the bath
     this.listeners = {};
-    this.carried = new Map();
+    this.carried = new Map(); // name: matrix, of everything that is not in its place,
+    this.held = new Set(); // and which of it somebody carries
+    this.lies = null; // the use for which somebody lies down or lies
     this.doing = [];
     this.later = [];
     this.parts = {};
@@ -91,7 +94,8 @@ export class Home {
       lo: g.slice(7, 10),
       hi: g.slice(10, 13),
     }));
-    this.blankets = plan.things.filter((t) => t.cover).map((t) => new Blanket(t));
+    this.blankets = plan.things.filter((t) => t.cover).map((t) => new BedBlanket(t));
+    this.cushions = new Cushions(this);
     this.openings = plan.openings.filter((o) => o.kind !== 'window').map(openingBox);
     this.frame = this.emptyFrame();
     for (const [key, to] of Object.entries(plan.first || {})) this.set(...key.split('.'), to, { now: true });
@@ -135,7 +139,7 @@ export class Home {
     return F;
   }
 
-  // ---- news: 'part' { thing, part, to }, 'still' { thing, part, at }, 'use' { thing, do, phase }, 'day' { to } ----
+  // ---- news: 'part' { thing, part, to }, 'still' { thing, part, at }, 'use' { thing, do, phase }, 'day' { to }, 'surfaces' {} ----
   on(event, f) {
     (this.listeners[event] ||= new Set()).add(f);
     return () => this.listeners[event].delete(f);
@@ -244,6 +248,8 @@ export class Home {
   phase(thing, what, phase) {
     const use = this.things[thing]?.uses.find((u) => u.do === what),
       of = this.doing.find((d) => d.thing === thing && d.do === what);
+    if (use?.lie && (phase === 'in' || phase === 'loop')) this.lies = use;
+    else if (use === this.lies) this.lies = null;
     for (const [a, b, when, from, end, to] of use?.acts || []) {
       if (when === phase) this.later.push({ of, when: this.time + from, run: () => this.set(a, b, to ?? undefined, { seconds: end - from }) });
     }
@@ -260,6 +266,12 @@ export class Home {
   // something is carried: name of a thing or of one of the small things that lie nowhere (carriable), and where it is now: 12 numbers, three
   // rows of a matrix from the thing's own frame (its foot at zero, its front to +z) to the room. Without a matrix it is put back.
   carry(name, matrix) {
+    if (matrix) this.held.add(name);
+    else this.held.delete(name);
+    this.move(name, matrix);
+  }
+
+  move(name, matrix) {
     if (!matrix) return void this.carried.delete(name);
     const t = this.things[name];
     if (!t) return void this.carried.set(name, [...matrix]);
@@ -279,11 +291,21 @@ export class Home {
     return [...new Set(this.groups.filter((g) => g.room === 'props').map((g) => g.thing))];
   }
 
-  // who is there: places of the joints by their roles, or null. Cushions, blankets, water and shadows take notice
+  // Who is there: places of the joints by their roles, or null. Seats, blankets, cushions, water and shadows take notice. What they lie down
+  // for is known from use() or phase(): then the blanket of the bed opens and covers them, and a loose cushion comes under their head
   person(places) {
+    if (this.someone && !places) this.lies = null; // they have gone
+    this.places = places;
     this.someone = personOf(places);
+    for (const b of this.blankets) b.look(places);
     this.frame.balls.fill(0);
     this.someone?.balls.slice(0, BALLS).forEach((b, k) => this.frame.balls.set(b, k * 4));
+  }
+
+  // What hair, or anything else that is loose, can come to lie on: rows of x, y, z of the middle, width, height, depth, turn. Boxes of furniture
+  // are made for bodies, which sink in a little; these are as high as the cloth that is drawn. The event 'surfaces' says that they have changed
+  get surfaces() {
+    return [...surfaces(this.plan.things), ...this.cushions.boxes];
   }
 
   // ---- time ----
@@ -497,6 +519,7 @@ export class Home {
       d = this.day;
     this.camera = camera;
     this.step(dt);
+    if (this.cushions.step(dt, this.lies, this.places)) this.tell('surfaces', {});
     this.adapt(camera.eye, dt);
     Object.assign(F, {
       time: this.time % 3600,

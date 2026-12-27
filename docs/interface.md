@@ -58,7 +58,7 @@ home.drawClear(pass);
 | `home.at(thing, part)` | where it is at this moment, 0 to 1 |
 | `home.state` | how everything stands: `{ 'fridge.door': 0, ..., day: 1, bath: 0.18 }`; `home.restore(state)` brings it back |
 | `home.evening(on, lamps)` | evening or day; the lamps go with it unless `lamps` is false |
-| `home.on(event, f)` | `'part'` `{ thing, part, to }`, `'still'` `{ thing, part, at }`, `'use'` `{ thing, do, phase }`, `'day'` `{ to }`. Returns a function that ends it |
+| `home.on(event, f)` | `'part'` `{ thing, part, to }`, `'still'` `{ thing, part, at }`, `'use'` `{ thing, do, phase }`, `'day'` `{ to }`, `'surfaces'` `{}`. Returns a function that ends it |
 | `home.plan`, `home.things`, `home.rooms` | the plan, see [format.md](format.md) |
 | `home.ways.way([x, z], [x, z])` | places to walk along, or `null`; also `near`, `seen`, `slide` |
 | `home.roomOf([x, y, z])` | the room of a place |
@@ -66,7 +66,9 @@ home.drawClear(pass);
 ## Somebody in the home
 
 - `home.lightAt([x, y, z])` gives `{ to, colour, around }`: a surface that looks along `n` gets `around + colour * max(0, dot(n, to))`. It knows lamps, daylight and drawn curtains.
-- `home.person({ hips: [x, y, z], chest, neck, head, thigh_l, ... })` tells where somebody is, by the roles of the Neural series; `null` when nobody is there. Cushions and mattresses give way, a blanket lies on them, drops run off, and it gets a little darker where they touch things. Roles that are missing are left out.
+- `home.person({ hips: [x, y, z], chest, neck, head, thigh_l, ... })` tells where somebody is, by the roles of the Neural series; `null` when nobody is there. Call it in every picture, before `home.prepare`. Cushions and mattresses give way, drops run off, and it gets a little darker where they touch things. Roles that are missing are left out.
+- Whoever lies down needs nothing more than `home.phase('bed', 'lie', 'in')`, `'loop'` and `'out'` at the right moments, or `home.use('bed', 'lie')`: the blanket opens while they lie down, covers them up to the chest and opens again before they get up, and a loose cushion comes under the head. A cushion that is carried stays in the hand.
+- `home.surfaces`: what hair or anything loose can come to lie on, rows of `x, y, z, width, height, depth, turn`. The boxes of the plan are for bodies, which sink in a little; these are as high as the cloth one sees, and a cushion under somebody's head is among them. The event `'surfaces'` says that they have changed.
 - `home.carry('mug', matrix)` shows something that is held: `home.carriable` lists small things that lie nowhere, and every thing of the plan can be carried too. `matrix`: 12 numbers, three rows, from the frame of the thing to the room. `home.carry(name, null)` puts it back.
 - `home.grab(from, direction)` takes hold of a blanket: `{ move(from, direction), drop() }`, or `null`.
 - `home.outside = [x, y, z]`: the camera looks at the home from outside, as at a model, and this is its middle. Walls and lamps in the way are left out. `null` ends it.

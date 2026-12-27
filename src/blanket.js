@@ -1,9 +1,9 @@
 // A blanket: cloth of its own, moved on this device. It lies on the mattress and on whoever is in the bed, and follows a hand or a finger.
 import { dot } from './math.js';
 
-const NX = 25,
-  NZ = 25, // points that move
-  FINE_X = 49,
+export const NX = 25,
+  NZ = 25; // points that move
+const FINE_X = 49,
   FINE_Z = 49, // points that are drawn
   THICK = 0.02;
 

@@ -284,6 +284,7 @@ const check = (name, ok, more = '') => {
     // ---- somebody else in the same render pass, with a shadow, on the sofa and in bed ----
     const guest = await page.evaluate(async () => {
       const { createGuest } = await import('/tests/guest.js'),
+        { lying } = await import('/tests/somebody.js'),
         { home, camera, device } = demo,
         o = { format: 'rgba8unorm', depth: 'depth24plus', samples: 1 },
         // a home of its own that draws into a texture of ours: other format, no smoothing
@@ -300,7 +301,7 @@ const check = (name, ok, more = '') => {
         const encoder = device.createCommandEncoder(),
           view = camera.view(w / h),
           frame = { time: 0, dt, view, eye: camera.eye, width: w, height: h, casters: cast ? [(p, s) => G.cast(p, s)] : [] };
-        other.person(who ? G.roles : null);
+        other.person(who === true ? G.roles : who || null);
         other.prepare(encoder, frame);
         const pass = encoder.beginRenderPass({
           colorAttachments: [{ view: colour.createView(), loadOp: 'clear', storeOp: 'store' }],
@@ -339,11 +340,14 @@ const check = (name, ok, more = '') => {
         both = await shot(true);
       out.seen = darker(bare, alone).reduce((a, b) => a + b);
       out.shadow = darker(both, bare);
-      // the blanket lies on whoever is in bed
-      const c = other.blankets.find((b) => b.id === 'bed');
-      G.place([c.at[0], c.top, c.at[2]]);
-      other.set('bed', 'blanket', 2);
-      for (let i = 0; i < 90; i++) await shot(true, 1 / 30);
+      // whoever lies down is covered, without a word about the blanket
+      const c = other.blankets.find((b) => b.id === 'bed'),
+        sleeper = lying(other.things.bed.uses.find((u) => u.do === 'lie').seat);
+      G.place(sleeper.hips);
+      other.phase('bed', 'lie', 'in');
+      for (let i = 0; i < 45; i++) await shot(sleeper, 1 / 30);
+      other.phase('bed', 'lie', 'loop');
+      for (let i = 0; i < 150; i++) await shot(sleeper, 1 / 30);
       const top = (b) => b.p.reduce((m, v, i) => (i % 3 === 1 ? Math.max(m, v) : m), -9);
       out.blanket = top(c) > c.top + 0.12;
       out.height = +(top(c) - c.top).toFixed(3);
