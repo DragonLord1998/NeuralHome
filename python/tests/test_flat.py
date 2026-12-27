@@ -52,6 +52,16 @@ class Plans(unittest.TestCase):
             few = F.boxes(near=F.start[:2], reach=0.8)
             self.assertTrue(0 <= len(few) < len(rows))
 
+    def test_tall_things_stop_somebody(self):
+        """at the height of the chest there is something to bump into in the middle of every lamp and every small tree, and not only a pot"""
+        F = Flat(HOME / "flat.json")
+        tall = [t for t in F.things.values() if t["kind"] in ("plant", "lamp") and t["at"][1] == 0 and t["size"][1] > 1.2]
+        self.assertEqual({t["id"] for t in tall}, {"plant_big", "plant_balcony", "floor_lamp"})
+        for t in tall:
+            there = [b for b in t["boxes"] if abs(b[1] - 1.05) < b[4] / 2 and np.hypot(b[0] - t["at"][0], b[2] - t["at"][2]) < 0.05]
+            self.assertTrue(there, t["id"])
+            self.assertLess(max(b[1] + b[4] / 2 for b in t["boxes"]), t["size"][1] + 0.01)
+
     def test_uses(self):
         for F in self.each():
             ids = {(u["thing"], u["do"]) for u in F.uses}

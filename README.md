@@ -17,6 +17,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 - [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 93 things, 159 uses
 - [x] Lamps, doors, windows, curtains, drawers, cupboards, oven, fridge, television and taps that work, and water that flows and fills the bath
 - [x] Beds, sofas, blankets and cushions that give way
+- [x] Boxes to bump into for whatever is heavy or stands on the floor, the trunks of the small trees too; leaves, curtains and cushions give way
 - [x] Every thing says how it is used: where one stands and sits, which movement belongs to it, what moves meanwhile
 - [x] A simple file format and the tools for your own rooms, with a small second home as an example
 - [ ] A character that uses all of it. That happens in [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio)
@@ -75,7 +76,7 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 | Until the page can be used, files on the same computer | 3 to 4 s |
 | A picture of the living room, 960 x 600, smoothed four times | 14 ms |
 | Page test | 58 checks, about half a minute |
-| Python tests | 7 tests, 52 s of processor time; every way between all places where something is used |
+| Python tests | 8 tests, 52 s of processor time; every way between all places where something is used |
 
 ## Still open
 

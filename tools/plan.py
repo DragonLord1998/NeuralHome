@@ -163,8 +163,10 @@ def own_boxes(t):
         for x in (-1, 1):
             for z in (-1, 1):
                 yield x * (w / 2 - 0.05), h / 2 - 0.02, z * (d / 2 - 0.05), 0.05, h - 0.04, 0.05, 0.01
-    elif t["kind"] == "plant" and t["block"]:  # leaves give way, the pot does not
+    elif t["kind"] == "plant" and t["block"]:  # leaves give way, the pot does not, and neither does the trunk of a small tree
         yield 0, 0.18, 0, 0.6 * w, 0.36, 0.6 * d, 0.03
+        if h > 1:
+            yield 0, 0.18 + 0.425 * h, 0, 0.05, 0.85 * h - 0.36, 0.05, 0.01
     elif t["block"] or t["kind"] == "cupboard":
         yield 0, h / 2, 0, w, h, d, 0.01
 
