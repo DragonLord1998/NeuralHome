@@ -40,12 +40,29 @@ def leg(x, z, h, m=OAK, r0=0.016, r1=0.011, lean=0.0, at=None):
     return tube([(x + sx * h, 0, z + sz * h), (x + sx * h / 2, h / 2, z + sz * h / 2), (x, h, z)], [r1, (r0 + r1) / 2, r0], m, 12)
 
 
+BOUND = {"book_hall": "#2f4a4f", "book_bed": "#a9553f", "notebook": "#3a3f45"}
+
+
 def book(w, h, d, colour, cover="matt"):
     """a closed book standing with its back to +z"""
     s = paint(rbox(w, h, 0.0016, 0, cover, (0, h / 2, d / 2 - 0.0008)), colour)
     for x in (-1, 1):
         s += paint(rbox(0.0022, h, d, 0, cover, (x * (w / 2 - 0.0011), h / 2, 0)), colour)
     return s + paint(rbox(w - 0.004, h - 0.006, d - 0.005, 0, "paper", (0, h / 2, -0.0008)), "#efe7d6")
+
+
+def open_book(w, h, colour, lean=0.44):
+    """an open one: its spine runs up from zero, its pages look to +z, and each half leans by so many radians"""
+    s = paint(rbox(0.012, h + 0.006, 0.002, 0, "matt", (0, h / 2, -0.001)), colour)
+    for x in (-1, 1):
+        half = paint(rbox(w + 0.004, h + 0.006, 0.002, 0, "matt", (x * (w / 2 + 0.004), h / 2, -0.001)), colour)
+        half += paint(rbox(w, h, 0.009, 0.003, "paper", (x * (w / 2 + 0.002), h / 2, 0.0045), seg=1), "#efe7d6")
+        for k in range(17):  # lines of print, the last one of a paragraph is shorter
+            long = (w - 0.034) * (0.55 if k % 6 == 5 else 1)
+            at = (x * (w / 2 + 0.004) - (w - 0.034 - long) / 2, h - 0.024 - k * 0.0095, 0.0093)
+            half += plate(long, 0.0022, "paper", at, up=(0, 0, 1), c="#8d877c")
+        s += half.turned("y", -x * lean)
+    return s
 
 
 def row_of_books(wide, high, seed, deep=0.17, fill=0.8):
@@ -405,8 +422,7 @@ def cup(t, colour=None):
 
 def one_book(t):
     w, h, d = t["size"]
-    colour = {"book_hall": "#2f4a4f", "book_bed": "#a9553f", "notebook": "#3a3f45"}[t["id"]]
-    b = book(h, w, d, colour).turned("z", math.pi / 2)
+    b = book(h, w, d, BOUND[t["id"]]).turned("z", math.pi / 2)
     lo, hi = b.box()
     k = "book_hall book_bed notebook".split().index(t["id"])
     s = b.moved(-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2)

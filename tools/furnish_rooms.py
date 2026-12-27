@@ -661,16 +661,37 @@ def basin(t):
     return {"": s, "tap": lever.moved(0, 0.778, -0.175), "drawer": q}
 
 
-def towel_rail():
-    """a towel hangs over a short brass rail beside the basin"""
-    s = paint(tube([(-0.13, 0, 0), (-0.13, 0, 0.07), (0.13, 0, 0.07), (0.13, 0, 0)], 0.007, "brass", 10), BRASS)
+def towel_rail(t):
+    """a short brass rail beside the basin"""
+    rail = tube([(-0.13, 0, 0), (-0.13, 0, 0.07), (0.13, 0, 0.07), (0.13, 0, 0)], 0.007, "brass", 10)
+    return {"": paint(rail, BRASS).moved(0, 0, -t["size"][2] / 2)}
+
+
+def towel(t):
+    """it hangs over the rail"""
     a, b = np.meshgrid(np.linspace(-0.105, 0.105, 12), np.linspace(-1, 1, 40))
     a, b = a.ravel(), b.ravel()
     y = np.where(abs(b) < 0.06, 0.011, 0.011 - (abs(b) - 0.06) * 0.50 * np.where(b > 0, 1, 0.82))
     z = 0.07 + np.where(abs(b) < 0.06, b / 0.06 * 0.012, np.sign(b) * (0.012 + 0.004 * np.sin(a * 40 + b * 3)))
     v = np.stack([a * (1 + 0.03 * np.sin(b * 5)), y, z], 1)
-    f = S.grid(12, 40)
-    return s + S.piece(v, S.smooth(v, f), np.stack([a, b * 0.55], 1), f, "terry", c=CREAM, two=True)
+    f = S.grid(12, 40)[:, ::-1]  # its light is worked out for the side that one sees
+    return {"": S.piece(v, S.smooth(v, f), np.stack([a, b * 0.55], 1), f, "terry", c=CREAM, two=True).moved(0, 0.52, -0.05)}
+
+
+def towel_open():
+    """the same towel over somebody's hair: between two palms, which are at (-0.12, 0, 0) and (0.12, 0, 0)"""
+    n, k = 45, 17
+    half = [(-0.128, -0.17), (-0.126, -0.08), (-0.120, 0.0), (-0.090, 0.045)]
+    path = np.array(S.curve([(x, y, 0) for x, y in half] + [(0, 0.066, 0)] + [(-x, y, 0) for x, y in half[::-1]], 12))
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+    s, z = np.meshgrid(np.linspace(0, far[-1], n), np.linspace(-0.13, 0.11, k))
+    s, z = s.ravel(), z.ravel()
+    x, y = (np.interp(s, far, path[:, i]) for i in (0, 1))
+    top = np.clip(1 - np.abs(s / far[-1] - 0.5) * 3, 0, 1)  # it lies on the head there, and hangs in folds further down
+    y = y - 3.6 * z**2 * top + 0.003 * np.sin(z * 70 + s * 9)
+    x = x * (1 + (1 - top) * 0.05 * np.sin(z * 55 + s * 7))
+    v, f = np.stack([x, y, z], 1), S.grid(n, k)[:, ::-1]
+    return S.piece(v, S.smooth(v, f), np.stack([s, z], 1), f, "terry", c=CREAM, two=True)
 
 
 def washer(t):
@@ -732,10 +753,6 @@ def duck(t):
     return {"": s + ball(0.012, y, "paint", 1, (0, 0.036, -0.045)).scaled(1, 1, 1.2)}
 
 
-def towel(t):
-    return {"": towel_rail().moved(0, 0.52, -0.05)}
-
-
 # ---------------------------------------------------------------- hall: what was still missing
 def armchair(t):
     """an oak frame with two loose cushions"""
@@ -793,7 +810,9 @@ def dry_stems_low():
 
 # ---------------------------------------------------------------- what is held in a hand; the palm lies at the origin, fingers along -y
 def props():
-    from furnish_hall import book
+    """What somebody has in the hand and what lies nowhere, each in its own frame. "name.open": how a thing of the home looks while it is
+    used, a book that is read"""
+    from furnish_hall import BOUND, book, open_book
 
     p = {}
     v, f = np.meshgrid(np.linspace(-0.09, 0.09, 14), np.linspace(-0.09, 0.09, 14))
@@ -824,11 +843,13 @@ def props():
     p["apple"] = ball(0.036, "#c8452e", "paint", 0.94, (0, -0.036, 0.035)) + paint(
         tube([(0, 0.028, 0.035), (0.004, 0.042, 0.035)], 0.0014, "matt", 5), "#5a4030"
     )
-    p["box"] = rbox(0.38, 0.24, 0.30, 0.004, "paper", (0, 0, 0.15), c="#c4a57c")
+    p["box"] = rbox(0.30, 0.24, 0.30, 0.004, "paper", (0, 0, 0.15), c="#c4a57c")
     p["shirt"] = soft_box(0.30, 0.05, 0.24, "linen", 0.015, 0.03, 0.006, 5).flag(c="#87977f")
-    p["towel"] = soft_box(0.20, 0.30, 0.03, "terry", 0.012, 0.02, 0.006, 6).moved(0, -0.13, 0.02).flag(c=CREAM)
+    p["towel.open"] = towel_open()
+    for name in ("book_hall", "book_bed"):
+        p[name + ".open"] = open_book(0.135, 0.20, BOUND[name])
     p["book"] = book(0.022, 0.21, 0.15, CLAY).moved(0, -0.10, 0.03)
-    p["mop"] = tube([(0, 0.55, 0), (0, -0.80, 0)], 0.012, OAK, 12)
+    p["mop"] = tube([(0, 0.62, 0), (0, -0.80, 0)], 0.012, OAK, 12)
     return p
 
 

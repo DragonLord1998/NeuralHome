@@ -1,5 +1,7 @@
 // node tests/page.js [folder for pictures]     Opens the demo and uses the flat: by clicks, touches, keys and by the functions of the module.
-const { open } = require('./browser.js');
+const { readFileSync } = require('node:fs'),
+  { gunzipSync } = require('node:zlib'),
+  { open } = require('./browser.js');
 const folder = process.argv[2];
 let bad = 0,
   all = 0;
@@ -217,6 +219,42 @@ const check = (name, ok, more = '') => {
     for (const [k, v] of Object.entries(more)) check(k, v === true, v === true ? '' : String(v));
     console.log('     ' + Object.keys(more).join(', '));
 
+    // ---- water on a hand, and things as they look while they are used ----
+    const used = await page.evaluate(() => {
+      const { home, camera } = demo,
+        [x, y, z] = home.plan.water.taps.find((t) => t.thing === 'basin').at,
+        out = {};
+      T.at([x + 0.75, z + 0.35], [x, y - 0.1, z]);
+      home.use('basin', 'tap');
+      home.person({ hips: [x + 0.6, 0.95, z], neck: [x + 0.6, 1.45, z], forearm_r: [x + 0.32, y - 0.02, z], hand_r: [x + 0.08, y - 0.08, z] });
+      T.pass(2);
+      const [s] = home.water().streams;
+      out.meets = s.meets?.role === 'hand_r' && s.meets.at[1] > s.to[1] + 0.04;
+      T.picture();
+      window.after = () => (home.use('basin', 'tap'), home.person(null), T.pass(2));
+      const { eye, ahead } = camera,
+        front = eye.map((v, i) => v + ahead[i] * 0.5),
+        at = [1, 0, 0, front[0], 0, 1, 0, front[1], 0, 0, 1, front[2]];
+      out.open = [];
+      for (const name of ['book_hall', 'book_bed', 'towel']) {
+        home.carry(name, at);
+        const shut = T.picture();
+        home.carry(name, at, true);
+        out.open.push(T.differ(shut, T.picture()));
+        home.carry(name, null);
+      }
+      T.picture();
+      return out;
+    });
+    await shoot('hand');
+    await page.evaluate(() => after());
+    check('water ends at a hand', used.meets);
+    check(
+      'books and the towel have an open form',
+      used.open.length === 3 && used.open.every((v) => v > 0.02),
+      used.open.map((v) => v.toFixed(2)).join(' '),
+    );
+
     // ---- by mouse, finger and keys ----
     const point = (from, to) =>
       page.evaluate(
@@ -282,7 +320,9 @@ const check = (name, ok, more = '') => {
     await page.click('#model');
 
     // ---- somebody else in the same render pass, with a shadow, on the sofa and in bed ----
-    const guest = await page.evaluate(async () => {
+    const recorded = JSON.parse(gunzipSync(readFileSync(`${__dirname}/falls.json.gz`)));
+    recorded.falls = [recorded.falls[0], recorded.falls[3]];
+    const guest = await page.evaluate(async (recorded) => {
       const { createGuest } = await import('/tests/guest.js'),
         { lying } = await import('/tests/somebody.js'),
         { home, camera, device } = demo,
@@ -297,10 +337,11 @@ const check = (name, ok, more = '') => {
         row = 256 * Math.ceil((w * 4) / 256),
         read = device.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
       device.pushErrorScope('validation');
+      let seenBy = () => ({ matrix: camera.view(w / h), eye: camera.eye });
       const shot = async (who, dt = 0, cast = who) => {
         const encoder = device.createCommandEncoder(),
-          view = camera.view(w / h),
-          frame = { time: 0, dt, view, eye: camera.eye, width: w, height: h, casters: cast ? [(p, s) => G.cast(p, s)] : [] };
+          { matrix: view, eye: from } = seenBy(),
+          frame = { time: 0, dt, view, eye: from, width: w, height: h, casters: cast ? [(p, s) => G.cast(p, s)] : [] };
         other.person(who === true ? G.roles : who || null);
         other.prepare(encoder, frame);
         const pass = encoder.beginRenderPass({
@@ -351,16 +392,77 @@ const check = (name, ok, more = '') => {
       const top = (b) => b.p.reduce((m, v, i) => (i % 3 === 1 ? Math.max(m, v) : m), -9);
       out.blanket = top(c) > c.top + 0.12;
       out.height = +(top(c) - c.top).toFixed(3);
+      other.phase('bed', 'lie', 'out');
+
+      // ---- the eye of a visitor: it goes along to the bed, sees somebody fall, and is turned by hand meanwhile ----
+      const { Eye } = await import('/src/eye.js'),
+        eye = new Eye(other, w / h);
+      seenBy = () => eye.view(w / h);
+      // how much of the guest one sees, and where in the picture this place is
+      const seen = async (who) => {
+          const [a, b] = [await shot(who, 0, false), await shot(false)];
+          return darker(a, b).reduce((p, q) => p + q);
+        },
+        inPicture = (p) => {
+          const m = eye.view(w / h).matrix,
+            [x, y, , q] = [0, 1, 2, 3].map((i) => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]);
+          return q > 0 && Math.abs(x / q) < 1 && Math.abs(y / q) < 1;
+        };
+      out.eye = {};
+      eye.watch('bed', 'lie', 'in');
+      for (let i = 0; i < 90; i++) (other.person(sleeper), eye.step(1 / 30), await shot(sleeper, 1 / 30));
+      out.eye.bed = [await seen(sleeper), inPicture(sleeper.head), inPicture(sleeper.hips), other.roomOf(eye.view(w / h).eye)];
+      const { every, roles, falls } = recorded;
+      out.eye.falls = [];
+      for (const [n, rows] of falls.entries()) {
+        const places = (row) => Object.fromEntries(roles.map((r, k) => [r, row[1].slice(3 * k, 3 * k + 3).map((v) => v / 100)]));
+        other.person(places(rows[0]));
+        eye.watch(null, null, 'go');
+        for (let i = 0; i < 90; i++) eye.step(1 / 30);
+        const before = eye.view(w / h).ahead;
+        let missed = 0,
+          pictures = 0,
+          turned = 0,
+          least = 9;
+        for (const row of rows) {
+          const who = places(row),
+            low = ['falling', 'lying', 'getting up'].includes(row[0]);
+          G.place([who.hips[0], who.hips[1] - 0.32, who.hips[2]]);
+          if (n && low && pictures < 5) eye.turn(0.1, 0);
+          if (pictures === 5) turned = Math.hypot(...eye.view(w / h).ahead.map((v, i) => v - before[i])); // it did not fight the finger
+          other.person(who);
+          for (let i = 0; i < Math.round(every * 30); i++) eye.step(1 / 30, low);
+          await shot(who, every);
+          if (!low) continue;
+          pictures++;
+          missed += !inPicture(who.chest);
+          least = Math.min(least, eye.view(w / h).eye[1]);
+          if (pictures === 12) out.eye.falls.push({ seen: await seen(who) });
+        }
+        Object.assign(out.eye.falls.at(-1), { pictures, missed, least: +least.toFixed(2), turned: +turned.toFixed(2) });
+      }
       out.error = (await device.popErrorScope())?.message || '';
       other.destroy();
       colour.destroy();
       depth.destroy();
       read.destroy();
       return out;
-    });
+    }, recorded);
     check('somebody else is drawn in the same pass', guest.seen > 1000 && !guest.error, `${guest.seen} points ${guest.error}`);
     check('and throws a shadow', guest.shadow[0] > 300 && guest.shadow[1] < 20, `${guest.shadow[0]} points darker`);
     check('a blanket lies on whoever is in bed', guest.blanket, `${guest.height} m above the mattress`);
+    check(
+      'the eye goes along to the bed',
+      guest.eye.bed[0] > 100 && guest.eye.bed[1] && guest.eye.bed[2] && guest.eye.bed[3] === 'bedroom',
+      String(guest.eye.bed),
+    );
+    for (const [n, f] of guest.eye.falls.entries()) {
+      check(
+        `and sees a fall${n ? ', turned by hand' : ''}`,
+        f.seen > 100 && f.missed < 0.06 * f.pictures && f.least > 0.6 && (!n || f.turned > 0.3),
+        JSON.stringify(f),
+      );
+    }
 
     // ---- how long a picture takes ----
     const speed = await page.evaluate(async () => {

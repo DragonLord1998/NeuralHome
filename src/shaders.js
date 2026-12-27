@@ -24,8 +24,8 @@ struct Home {
   far: vec4f,                         // what lies outside: how much brighter it is shown than the rooms
   flow: vec4f,                        // how far the taps are on
   owner: vec4f,                       // the part each tap belongs to, for what the water mirrors
-  taps: array<vec4f, ${TAPS}>,        // where water comes out, and how deep it falls
-  wet: array<vec4f, ${TAPS}>,         // light beside the taps
+  taps: array<vec4f, ${TAPS}>,        // where water comes out, and the height it ends at
+  wet: array<vec4f, ${TAPS}>,         // light beside the taps, and the height of what is under them
   lamps: array<vec4f, ${LAMPS}>,      // colour, times how far it is on
   bulbs: array<vec4f, ${LAMPS}>,      // where they are
   balls: array<vec4f, ${BALLS}>,      // whoever is there, roughly: middle and radius
@@ -293,14 +293,13 @@ struct Wet { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(1
 fn away() -> Wet { return Wet(vec4f(2.0, 2.0, 2.0, 1.0), vec3f(0.0), vec3f(0.0, 1.0, 0.0), 0u, 0.0); }
 fn chance(i: f32, s: f32) -> f32 { return fract(sin(i * 12.9898 + s * 78.233) * 43758.5453); }
 fn filler() -> u32 { return u32(H.high.z + 0.5); }
-fn depth(k: u32) -> f32 { return select(H.taps[k].w, max(H.taps[k].w, H.bath.z), k == filler()); }
 @vertex fn stream(@builtin(vertex_index) v: u32, @builtin(instance_index) k: u32) -> Wet {
   let on = H.flow[k];
   if (on < 0.02) { return away(); }
   let c = array<vec2u, 6>(vec2u(0, 0), vec2u(1, 0), vec2u(0, 1), vec2u(0, 1), vec2u(1, 0), vec2u(1, 1))[v % 6u];
   let q = vec2u(v / 6u % 10u, v / 60u) + c;
   let a = f32(q.x) * 0.62831853; let s = f32(q.y) / 20.0;
-  let top = H.taps[k].xyz; let low = mix(top.y, depth(k), min(on * 3.0, 1.0));
+  let top = H.taps[k].xyz; let low = mix(top.y, H.taps[k].w, min(on * 3.0, 1.0));
   let y = mix(top.y, low, s); let speed = sqrt(0.8 + 19.62 * (top.y - y));
   let r = 0.0082 * sqrt(on * 0.9 / speed) * (1.0 + 0.16 * s * sin(y * 95.0 + H.right.w * 41.0 + a * 2.0) + 0.7 * smoothstep(0.93, 1.0, s));
   let n = vec3f(cos(a), 0.0, sin(a));
@@ -323,7 +322,7 @@ fn stop(x: vec2f, low: f32) -> f32 {
     let a = chance(f, 1.0) * 6.2831853; let r = sqrt(chance(f, 2.0)) * H.shower.w;
     let t = fract(H.right.w * 1.7 + chance(f, 3.0)) * 0.588; let out = vec2f(cos(a), sin(a)) * r;
     let x = H.shower.xz + out * (1.0 + 0.5 * t);
-    let low = stop(x, depth(k)); let high = H.shower.y - low;
+    let low = stop(x, H.bath.z); let high = H.shower.y - low;
     let hit = (sqrt(2.6 * 2.6 + 19.62 * high) - 2.6) / 9.81; let after = t - hit;
     if (after < 0.0) {
       p = vec3f(x.x, H.shower.y - 2.6 * t - 4.905 * t * t, x.y);
@@ -334,12 +333,14 @@ fn stop(x: vec2f, low: f32) -> f32 {
       p = vec3f(x.x + cos(b) * u * after, low + (0.55 + 0.5 * chance(f, 7.0)) * after - 4.905 * after * after, x.y + sin(b) * u * after);
       way = vec3f(cos(b) * u, 0.7 - 9.81 * after, sin(b) * u) * 0.004; thick = 0.0013; fade = 0.6 * (1.0 - after / 0.13);
     }
-  } else {                                                                // what splashes up under a tap
+  } else {                                                                // what splashes up under a tap, and runs off a hand
     k = (i - ${SPRAY}u) % ${TAPS}u;
     let on = H.flow[k];
     if (on < 0.05) { return away(); }
-    let t = fract(H.right.w * 3.1 + chance(f, 1.0)) * 0.17; let b = chance(f, 2.0) * 6.2831853 + floor(H.right.w * 3.1 + chance(f, 1.0)) * 2.4; let u = 0.15 + 0.35 * chance(f, 4.0);
-    p = vec3f(H.taps[k].x + cos(b) * u * t, depth(k) + 0.004 + (0.5 + 0.5 * chance(f, 3.0)) * t - 4.905 * t * t, H.taps[k].z + sin(b) * u * t);
+    let end = H.taps[k].w; let low = H.wet[k].w; let long = select(0.17, 0.34, end > low + 0.02); let turn = H.right.w * 0.527 / long + chance(f, 1.0);
+    let t = fract(turn) * long; let b = chance(f, 2.0) * 6.2831853 + floor(turn) * 2.4; let u = 0.15 + 0.35 * chance(f, 4.0);
+    p = vec3f(H.taps[k].x + cos(b) * u * t, end + 0.004 + (0.5 + 0.5 * chance(f, 3.0)) * t - 4.905 * t * t, H.taps[k].z + sin(b) * u * t);
+    if (p.y < low) { return away(); }
     way = vec3f(cos(b) * u, 0.7 - 9.81 * t, sin(b) * u) * 0.004; fade = 0.7 * on;
   }
   let c = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1))[v];

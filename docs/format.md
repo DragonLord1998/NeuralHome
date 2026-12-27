@@ -17,7 +17,8 @@ Metres everywhere, y up, right-handed. An angle of 0 looks along +z and grows to
 | `windows` | openings daylight comes through: `id`, `at` (middle), `half` (half its width as a way along the wall), `high` (half its height) |
 | `walls` | `[x0, z0, x1, z1, height, thickness]`, the pieces between the openings |
 | `openings` | `id`, `kind` (`door`, `slider`, `window`, `wide` for no door at all), `at` `[x, z]`, `along` (`x` or `z`), `wide`, `sill`, `top`, `thick` |
-| `water` | `taps`: `thing`, `part`, `at` (where it comes out), `low` (where it lands); `shower`: `thing`, `part`, `at`, `wide`; `bath`: `thing`, `tap` (number of the tap that fills it), `at`, `half` (half its size at the bottom and at the rim), `high` (their heights), `empty`, `full` |
+| `water` | `taps`: `thing`, `part`, `at` (where it comes out), `low` (where it lands), `warmth` (degrees Celsius at first); `shower`: `thing`, `part`, `at`, `wide`, `warmth`; `bath`: `thing`, `tap` (number of the tap that fills it), `at`, `half` (half its size at the bottom and at the rim), `high` (their heights), `empty`, `full`; `towel`: `thing`, and in its open form `at` and `reach`, the place and size of what rubs |
+| `grips` | how things are held, see below |
 | `walk` | the walking grid |
 | `things` | everything that stands there |
 
@@ -29,6 +30,20 @@ Metres everywhere, y up, right-handed. An angle of 0 looks along +z and grows to
 - `uses`, what a person can do: `do` (its name), `label`, `clip` (name of a movement), `stand` `[x, z, angle]` of the feet before it starts. `seat` `[x, y, z, angle]`: the lowest point of the hips and the way one looks; with `lie` the middle of the back and the way from feet to head. `seat0`: where one sits down on a chair that has been drawn out; chair and person then go to `seat` together. `touch`: where the hand goes. `holds`: a tool, `fetch` `[x, z, angle]`: where one gets it. `step`: a movement that comes first, such as stepping into the bath: its `clip`, its `stand`, and the height `y` of the floor it ends on.
 - `acts` of a use, what moves meanwhile: `[thing, part, phase, from, to, where]`. `phase` is `once`, or `in`, `loop` and `out` for uses that last as long as one likes; `from` and `to` are seconds; `where` is the place of the part afterwards, `null` for the other way round.
 - `boxes`, for collisions: `[x, y, z, width, height, depth, angle, rounding]`, x, y, z the middle, width across the angle, depth along it. A small tree has two, pot and trunk: its leaves stop nobody.
+
+**A grip** says how a thing lies in the hand. Its key is the name of the thing or its kind, and may have a clip behind it for one movement alone: `"book"`, `"book sofa_read"`. `python/neuralhome/held.py` turns it into a matrix and bends the fingers. Places in a hand are metres from the wrist, for somebody 1.7 m tall: along the fingers, out of the palm, towards the thumb. That way one grip is right for both hands and for every character.
+
+| Key | |
+|---|---|
+| `hand` | `"r"`, `"l"` or `"both"`: then the middle between two hands counts |
+| `at`, `of` | the place in the hand, and the place of the thing that comes to it, in the thing's own frame |
+| `up`, `front` | where its top and its front look, as directions of the hand |
+| `stays` | what the thing does by itself. Nothing: it is firm in the hand. `"upright"`: it stands straight and turns with the hand. `"level"`: its front may rise and sink, but it does not roll. `"reads"`: it looks to the eyes. `"floor"`: a stick that stands on the floor; `foot` is the height of its lowest point, `reach` how far above that it is held |
+| `upper`, `runs` | a stick for two hands: `upper` has the `at`, `runs` and `fingers` of the hand that is higher, and `runs` says which way the stick goes through a hand, upwards. The arms bring both hands to it |
+| `tips`, `rim` | a cup: how many degrees it tips at the lips, and its rim (x, y, z, radius) |
+| `open` | it is used in its open form: the part `open` of the mesh is shown instead of the thing |
+| `wide`, `palms` | a thing between two hands: metres from one palm to the other. The arms bring each hand to its side. `palms`: where the palm on the side of -x looks, as a direction of the thing; the other one is its mirror image |
+| `fingers` | thumb: over the palm, away from the fingers, bent; then index, middle, ring and little finger: bent at the knuckle, and at the joints further out. Radians, counted from a straight finger |
 
 The clips are names only. This repository holds no movements; NeuralMotion does.
 
@@ -52,7 +67,7 @@ Light is kept as the square root of its strength; the strongest value stands for
 
 The header:
 
-- `groups`: a row for each part: room, thing, part, first point, first index, number of indices of its solid and of its clear triangles, then the lowest and the highest corner of its box. Parts are drawn as they are at 0.
+- `groups`: a row for each part: room, thing, part, first point, first index, number of indices of its solid and of its clear triangles, then the lowest and the highest corner of its box. Parts are drawn as they are at 0. The room `props` holds what appears only in somebody's hand, each in its own frame: tools such as a brush, and as part `open` the open form of a thing, such as a book that is read.
 - `arrays`: name, type, first byte (after the header), length.
 - `lamps`: `id`, `at`, `colour`. `slots`: which four of them matter in each room.
 - `probe`: `n` (places along x, y, z), `at` (the first), `step`.

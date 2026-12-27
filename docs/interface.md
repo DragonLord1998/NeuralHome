@@ -66,12 +66,31 @@ home.drawClear(pass);
 ## Somebody in the home
 
 - `home.lightAt([x, y, z])` gives `{ to, colour, around }`: a surface that looks along `n` gets `around + colour * max(0, dot(n, to))`. It knows lamps, daylight and drawn curtains.
-- `home.person({ hips: [x, y, z], chest, neck, head, thigh_l, ... })` tells where somebody is, by the roles of the Neural series; `null` when nobody is there. Call it in every picture, before `home.prepare`. Cushions and mattresses give way, drops run off, and it gets a little darker where they touch things. Roles that are missing are left out.
+- `home.person({ hips: [x, y, z], chest, neck, head, thigh_l, ... })` tells where somebody is, by the roles of the Neural series; `null` when nobody is there. Call it in every picture, before `home.prepare`. Cushions and mattresses give way, drops of the shower and the stream of a tap end at them, the bath rises, and it gets a little darker where they touch things. Roles that are missing are left out.
 - Whoever lies down needs nothing more than `home.phase('bed', 'lie', 'in')`, `'loop'` and `'out'` at the right moments, or `home.use('bed', 'lie')`: the blanket opens while they lie down, covers them up to the chest and opens again before they get up, and a loose cushion comes under the head. A cushion that is carried stays in the hand.
 - `home.surfaces`: what hair or anything loose can come to lie on, rows of `x, y, z, width, height, depth, turn`. The boxes of the plan are for bodies, which sink in a little; these are as high as the cloth one sees, and a cushion under somebody's head is among them. The event `'surfaces'` says that they have changed.
-- `home.carry('mug', matrix)` shows something that is held: `home.carriable` lists small things that lie nowhere, and every thing of the plan can be carried too. `matrix`: 12 numbers, three rows, from the frame of the thing to the room. `home.carry(name, null)` puts it back.
+- `home.carry('mug', matrix)` shows something that is held: `home.carriable` lists small things that lie nowhere, and every thing of the plan can be carried too. `matrix`: 12 numbers, three rows, from the frame of the thing to the room. `home.carry(name, matrix, true)` shows it as it looks while it is used, if it has such a form: a book is open, a towel lies over somebody's hair. `home.carry(name, null)` puts it back.
 - `home.grab(from, direction)` takes hold of a blanket: `{ move(from, direction), drop() }`, or `null`.
 - `home.outside = [x, y, z]`: the camera looks at the home from outside, as at a model, and this is its middle. Walls and lamps in the way are left out. `null` ends it.
+
+## Water
+
+`home.water()` says what of it anybody can feel at this moment, in plain numbers that can be sent to a worker. Metres, y up, in the room, as everywhere here; litres a minute; degrees Celsius. When nothing runs, the lists are empty.
+
+```js
+{
+  streams: [{ thing: 'bathtub', part: 'shower', from: [x, y, z], to: [x, y, z], radius: [0.108, 0.135], flow: 9, speed: 2.6, warmth: 38, meets: null }],
+  still: [{ thing: 'bathtub', height: 0.43, floor: 0.126, outline: [[x, z], ...], warmth: 38 }],
+  rubs: [{ thing: 'towel', at: [x, y, z], reach: 0.16, dry: 1 }],
+}
+```
+
+- `streams`: what falls, as a straight line. `radius` is that of the whole stream where it comes out and where it ends; a shower gets wider. `speed`, in metres a second, is that at `from`. `to` is where it would end if nobody were there, so that whoever has a skin or a cloth can see for themselves where it stops. A place is hit when it is no further than `radius` from the line and nothing lies above it; it gets `flow / (pi * radius ** 2)`.
+- `meets`: `{ role, at }`, where the home itself ends the stream and lets it splash, worked out roughly from the joints of `home.person`, or `null`.
+- `still`: `outline` holds the corners at the height it has now, once round. A place is under water when it lies inside of that and between `floor` and `height`. The height rises when somebody gets in.
+- `rubs`: a towel while somebody uses it (carried with `open`). It dries what is within `reach` of `at`. `dry` goes from 1 down to 0 as it takes up water, and slowly back on its rail.
+
+`home.warm(thing, part, degrees)` sets how warm a tap or the shower runs. At first they are as warm as the plan says; that is a choice, nothing measured. The bath takes the warmth of what runs into it, and does not cool. It fills many times faster than its tap could, so that nobody has to wait.
 
 ## The eye of a visitor
 

@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 import layout as L
+from layouts.grips import GRIPS
 
 NAME = os.environ.get("LAYOUT", "flat")
 CELL = 0.1
@@ -338,13 +339,23 @@ def windows():
 
 def water():
     W, out = L.WATER, {}
-    out["taps"] = [dict(thing=t, part=p, at=spot(at), low=low) for t, p, at, low in W.get("taps", ())]
+    out["taps"] = [dict(thing=t, part=p, at=spot(at), low=low, warmth=warmth) for t, p, at, low, warmth in W.get("taps", ())]
     if W.get("shower"):
-        t, p, at, wide = W["shower"]
-        out["shower"] = dict(thing=t, part=p, at=spot(at), wide=wide)
+        t, p, at, wide, warmth = W["shower"]
+        out["shower"] = dict(thing=t, part=p, at=spot(at), wide=wide, warmth=warmth)
     if W.get("bath"):
         out["bath"] = dict(W["bath"], at=list(place(*W["bath"]["at"])))
+    if W.get("towel"):
+        out["towel"] = dict(W["towel"], at=list(W["towel"]["at"]))
     return out
+
+
+def grips():
+    """how the things are held that somebody holds here"""
+    held = {s["holds"] for t in L.THINGS for s in t["uses"] if s["holds"]}
+    names = held | {t["kind"] for t in L.THINGS if t["id"] in held}
+    clips = {s["clip"] for t in L.THINGS for s in t["uses"]}
+    return {k: g for k, g in GRIPS.items() if k.split()[0] in names and set(k.split()[1:]) <= clips}
 
 
 def made():
@@ -362,6 +373,7 @@ def made():
         rooms=list(rooms()),
         windows=list(windows()),
         water=water(),
+        grips=grips(),
         walls=walls,
         openings=list(openings()),
         walk=head,

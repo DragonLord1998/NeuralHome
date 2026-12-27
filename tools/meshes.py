@@ -57,6 +57,7 @@ LOOKS = dict(
     duck=R.duck,
     basket=R.basket,
     towel=R.towel,
+    towel_rail=R.towel_rail,
     toilet=R.toilet,
     basin=R.basin,
     bathtub=R.bathtub,
@@ -99,7 +100,7 @@ def makers():
             if s.pieces:
                 yield t["room"], t["id"], part, s.turned("y", t["turn"]).moved(u - su, t["y"], v - sv)
     for name, s in R.props().items():
-        yield "props", name, "", s
+        yield "props", *(name + ".").split(".")[:2], s
     for name, room, wide, high, which, mount, (u, y, v), turn in L.PICTURES:
         rect = ((0, 0, 0.333, 1), (0.333, 0, 0.667, 1), (0.667, 0, 1, 1))[which]
         s = H.picture_frame(wide, high, "art", rect, "oak", None, mount)

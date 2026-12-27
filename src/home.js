@@ -7,6 +7,7 @@ import { add, cameraOf, clamp, dist, dot, level, norm, sub, turned } from './mat
 import { personOf } from './person.js';
 import { nearest } from './pick.js';
 import { BALLS, LAMPS, PANES, TAPS } from './shaders.js';
+import { Water } from './water.js';
 import { Ways } from './ways.js';
 
 const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
@@ -75,8 +76,9 @@ export class Home {
     this.level = plan.water.bath?.empty ?? 0; // height of the water in the bath
     this.listeners = {};
     this.carried = new Map(); // name: matrix, of everything that is not in its place,
-    this.held = new Set(); // and which of it somebody carries
-    this.lies = null; // the use for which somebody lies down or lies
+    this.held = new Map(); // and what of it is in somebody's hands: { matrix, open }
+    this.lies = null; // the use for which somebody lies down or lies,
+    this.settled = false; // and whether they lie already
     this.doing = [];
     this.later = [];
     this.parts = {};
@@ -97,6 +99,7 @@ export class Home {
     this.blankets = plan.things.filter((t) => t.cover).map((t) => new BedBlanket(t));
     this.cushions = new Cushions(this);
     this.openings = plan.openings.filter((o) => o.kind !== 'window').map(openingBox);
+    this.waters = new Water(this);
     this.frame = this.emptyFrame();
     for (const [key, to] of Object.entries(plan.first || {})) this.set(...key.split('.'), to, { now: true });
   }
@@ -248,8 +251,8 @@ export class Home {
   phase(thing, what, phase) {
     const use = this.things[thing]?.uses.find((u) => u.do === what),
       of = this.doing.find((d) => d.thing === thing && d.do === what);
-    if (use?.lie && (phase === 'in' || phase === 'loop')) this.lies = use;
-    else if (use === this.lies) this.lies = null;
+    if (use?.lie && (phase === 'in' || phase === 'loop')) [this.lies, this.settled] = [use, phase === 'loop'];
+    else if (use === this.lies) [this.lies, this.settled] = [null, false];
     for (const [a, b, when, from, end, to] of use?.acts || []) {
       if (when === phase) this.later.push({ of, when: this.time + from, run: () => this.set(a, b, to ?? undefined, { seconds: end - from }) });
     }
@@ -264,9 +267,10 @@ export class Home {
   }
 
   // something is carried: name of a thing or of one of the small things that lie nowhere (carriable), and where it is now: 12 numbers, three
-  // rows of a matrix from the thing's own frame (its foot at zero, its front to +z) to the room. Without a matrix it is put back.
-  carry(name, matrix) {
-    if (matrix) this.held.add(name);
+  // rows of a matrix from the thing's own frame (its foot at zero, its front to +z) to the room. open: as it looks while it is used, for a
+  // book that is read. Without a matrix it is put back.
+  carry(name, matrix, open = false) {
+    if (matrix) this.held.set(name, { matrix: [...matrix], open: open && this.groups.some((g) => g.thing === name && g.part === 'open') });
     else this.held.delete(name);
     this.move(name, matrix);
   }
@@ -288,7 +292,7 @@ export class Home {
   }
 
   get carriable() {
-    return [...new Set(this.groups.filter((g) => g.room === 'props').map((g) => g.thing))];
+    return [...new Set(this.groups.filter((g) => g.room === 'props' && g.part !== 'open').map((g) => g.thing))];
   }
 
   // Who is there: places of the joints by their roles, or null. Seats, blankets, cushions, water and shadows take notice. What they lie down
@@ -330,28 +334,24 @@ export class Home {
     }
     this.day += (this.dayTo - this.day) * (1 - Math.exp(-dt * 1.8));
     for (const t of this.plan.things) if (t.kind === 'fan') this.fan += dt * 5 * this.at(t.id, 'spin');
-    this.fill(dt);
+    this.waters.step(dt);
   }
 
-  // the bath fills in half a minute, and empties when nobody has been in it for a while
-  fill(dt) {
-    const { bath, taps } = this.plan.water;
-    if (!bath) return;
-    const tap = taps[bath.tap],
-      runs = this.at(tap.thing, tap.part) > 0.5,
-      inside = this.doing.filter((d) => d.thing === bath.thing),
-      lies = inside.some((d) => d.lie && d.phase === 'loop');
-    this.dry = runs || inside.length ? 0 : (this.dry || 0) + dt;
-    const to = runs || lies ? bath.full : this.dry > 25 ? bath.empty : this.level,
-      most = dt * (lies ? 0.03 : runs ? 0.011 : 0.03);
-    this.level += clamp(to - this.level, -most, most);
-    if (runs && this.level >= bath.full - 0.005) this.set(tap.thing, tap.part, 0);
+  // The water anybody can feel at this moment: { streams, still, rubs }, plain numbers, docs/interface.md says what they mean
+  water() {
+    return this.waters.now();
+  }
+
+  // how warm it comes out of a tap or the shower, in degrees Celsius
+  warm(thing, part, degrees) {
+    this.waters.warmth[`${thing}.${part}`] = degrees;
   }
 
   // ---- where the parts are: three rows of a matrix each ----
   place(g) {
-    const held = this.carried.get(g.thing);
-    if (held) return held;
+    if (g.room === 'props') return this.held.get(g.thing)?.matrix || STILL;
+    const away = this.carried.get(g.thing);
+    if (away) return away;
     const t = this.things[g.thing],
       p = this.parts[`${g.thing}.${g.part}`];
     if (t?.kind === 'chair') return this.drawnChair(t);
@@ -380,8 +380,10 @@ export class Home {
   }
 
   shown(g, camera) {
+    const held = this.held.get(g.thing);
+    if (g.room === 'props') return !!held && held.open === (g.part === 'open');
+    if (held?.open) return false;
     if (this.carried.has(g.thing)) return true;
-    if (g.room === 'props') return false;
     if (this.outside) return this.shownModel(g, camera.eye);
     const kind = this.things[g.thing]?.kind,
       veil = kind === 'curtain',
@@ -546,11 +548,15 @@ export class Home {
   }
 
   wet(F, dt) {
-    const { taps = [], shower } = this.plan.water;
+    const { taps = [], shower, bath } = this.plan.water;
     taps.slice(0, TAPS).forEach((t, k) => {
+      const deep = k === bath?.tap ? Math.max(t.low, this.waters.height) : t.low,
+        stream = this.waters.streams.find((s) => s.thing === t.thing && s.part === t.part);
       F.flow[k] = this.at(t.thing, t.part);
+      F.taps[k * 4 + 3] = stream?.meets?.at[1] ?? deep; // it ends at a hand, and what splashes there falls on
+      F.wet[k * 4 + 3] = deep;
     });
-    F.bath[2] = this.level;
+    F.bath[2] = this.waters.height;
     F.bath[3] = shower ? this.at(shower.thing, shower.part) : 0;
     if ((this.wetT = (this.wetT || 0) - dt) > 0) return;
     this.wetT = 0.4;

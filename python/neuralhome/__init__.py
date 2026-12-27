@@ -6,5 +6,6 @@ from .flat import Flat, Track
 from .mesh import Mesh
 from .movements import LATER, needs
 from .resident import Resident
+from .water import Water
 
-__all__ = ["LATER", "Broken", "Day", "Errand", "Flat", "Mesh", "Resident", "Track", "needs"]
+__all__ = ["LATER", "Broken", "Day", "Errand", "Flat", "Mesh", "Resident", "Track", "Water", "needs"]

@@ -968,6 +968,7 @@ window(
 )
 window("window_study", "Window", "study", (-0.125, 2.20), EAST, 1.60, 1.35, 0.90)
 window("window_kitchen", "Window", "kitchen", (7.60, -0.125), SOUTH, 1.20, 0.98, 1.12)
+thing("towel_rail", "Towel rail", "rail", "bath", (3.52, 2.90), EAST, (0.27, 0.02, 0.10), y=1.04, block=False)
 thing(
     "towel",
     "Towel",
@@ -1186,15 +1187,17 @@ PART_NAMES = {
 # how things stand when somebody comes in
 AT_FIRST = {"door_bath.leaf": 1, "door_bedroom.leaf": 1, "door_study.leaf": 1, "lamp_bath.light": 1, "lamp_entrance.light": 1}
 
-# where water comes out (the end of the tap) and how deep it falls; the shower; the bath: middle, half sizes at two heights of the water
+# where water comes out (the end of the tap), how deep it falls and how warm it is; the shower: its width comes before that; the bath: middle,
+# half sizes at two heights of the water; the towel: where the open one touches whoever dries their hair with it, and how far it reaches
 WATER = dict(
     taps=[
-        ("worktop_n", "tap", (7.60, 1.086, 0.275), 0.744),
-        ("basin", "tap", (3.655, 0.954, 2.30), 0.792),
-        ("bathtub", "tap", (3.595, 0.708, 0.42), 0.127),
+        ("worktop_n", "tap", (7.60, 1.086, 0.275), 0.744, 42),
+        ("basin", "tap", (3.655, 0.954, 2.30), 0.792, 36),
+        ("bathtub", "tap", (3.595, 0.708, 0.42), 0.127, 38),
     ],
-    shower=("bathtub", "shower", (4.30, 2.088, 0.42), 0.108),
+    shower=("bathtub", "shower", (4.30, 2.088, 0.42), 0.108, 38),
     bath=dict(thing="bathtub", tap=2, at=(4.32, 0.42), half=((0.715, 0.285), (0.765, 0.305)), high=(0.16, 0.33), empty=0.126, full=0.43),
+    towel=dict(thing="towel", at=(0.0, 0.04, 0.0), reach=0.16),
 )
 
 # lamp, where the light is (u, height, v), radius of the shade, how much goes up, down and through the shade, colour, strength

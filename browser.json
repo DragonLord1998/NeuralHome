@@ -4,7 +4,7 @@
   "python": {
     "neuralhome": {
       "at": "python/neuralhome",
-      "files": ["__init__.py", "day.py", "errand.py", "flat.py", "mesh.py", "movements.py", "resident.py"]
+      "files": ["__init__.py", "day.py", "errand.py", "flat.py", "mesh.py", "movements.py", "resident.py", "water.py"]
     }
   },
   "modules": {
