@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from .flat import ASIDE
-from .movements import LATER, needs
+from .movements import LATER, needs, slid
 
 AHEAD = 1.5  # metres: a door on the way opens when it is this close,
 EARLY = 2.4  # and one that swings towards whoever comes sooner
@@ -369,16 +369,11 @@ class Errand:
         """the chair goes to the table with whoever sits on it: the feet stand as they stood to the seat"""
         r, e = self.r, self.r.character
         size, t = r.size, 0.0
-        dx, dz, turn = stand[0] - seat0[0], stand[1] - seat0[2], level_turn(seat[3] - seat0[3])
-        base = e.spot[2]
-        begin = base if a == 0 else base - turn
+        begin = e.spot[2] - slid(stand, seat0, seat, a)[2]
         while t < GLIDE:
             t += r.dt
-            u = a + (b - a) * ease(t / GLIDE)
-            c, s = math.cos(turn * u), math.sin(turn * u)
-            x = seat0[0] + (seat[0] - seat0[0]) * u + dx * c + dz * s
-            z = seat0[2] + (seat[2] - seat0[2]) * u - dx * s + dz * c
-            e.spot = (x / size, z / size, begin + turn * u)
+            x, z, way = slid(stand, seat0, seat, a + (b - a) * ease(t / GLIDE))
+            e.spot = (x / size, z / size, begin + way)
             yield from self.watch(now, 9.0)
 
     # ---- for the page ----

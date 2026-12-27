@@ -62,7 +62,7 @@ Say it last, after everything else that moves the hands: `turns` and `places` co
 
 ## Movements
 
-`load(wish)` finds a movement. A wish is a dict: `clip` is the name the plan gives it, `seat` and `touch` are places as seen by somebody who stands there (metres to the left, up, ahead), `head` is `"left"` or `"right"` for whoever lies down, `reverse` asks for the way back. `needs(use)` lists all wishes of a use, so that movements can be made to measure beforehand. `load` answers with
+`load(wish)` finds a movement. A wish is a dict: `clip` is the name the plan gives it, `seat` and `touch` are places as seen by somebody who stands there (metres to the left, up, ahead); if a chair goes to the table with them, `touch` is as they see it from there. `head` is `"left"` or `"right"` for whoever lies down, `reverse` asks for the way back. `needs(use)` lists all wishes of a use, so that movements can be made to measure beforehand. `load` answers with
 
 - a movement: `seconds`, `fps`, `parts` with `loop: (first, last)` in frames for everything that goes on until somebody stops it, and `about` with `seat` or `touch: [{"at": ...}]`, the places it was made for. If they are a little different, the character stands a little elsewhere;
 - `LATER`: it is on its way, ask again in the next moment;

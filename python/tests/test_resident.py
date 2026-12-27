@@ -11,6 +11,7 @@ import numpy as np
 HERE = Path(__file__).resolve()
 sys.path[:0] = [str(HERE.parents[1]), str(HERE.parent)]
 from neuralhome import LATER, Flat, Resident, needs  # noqa: E402
+from neuralhome.movements import seen_from  # noqa: E402
 from somebody import Somebody  # noqa: E402
 
 HOME = HERE.parents[2] / "home"
@@ -117,6 +118,24 @@ class Uses(unittest.TestCase):
         life.r.stop()
         life.until(life.idle)
         self.assertLess(math.dist(life.body.place_and_heading[:2], u["stand"][:2]), 0.02)
+
+    def test_the_hand_works_at_the_table(self):
+        """what is touched from a chair that moves is told as somebody sees it who sits at the table, not as they saw it when they came"""
+        for home in ("flat", "cabin"):
+            life = Life(home)
+            for u in life.flat.uses:
+                if not (u.get("seat0") and u.get("seat") and u.get("touch")):
+                    continue
+                with self.subTest(f"{home}: {u['thing']} {u['do']}"):
+                    life.r.use(u["thing"], u["do"])
+                    life.until(lambda: life.phase() == "loop")
+                    life.until(lambda: False, 1.5)
+                    left, up, ahead = touch = dict(needs(u))["main"]["touch"]
+                    self.assertLess(math.dist(touch, seen_from(life.body.place_and_heading, u["touch"])), 0.02)
+                    self.assertLess(abs(left), 0.3)
+                    self.assertTrue(0 < ahead < 0.4, touch)
+                    life.r.stop()
+                    life.until(life.idle)
 
     def test_something_is_fetched_and_put_back(self):
         life = Life()
