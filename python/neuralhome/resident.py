@@ -5,6 +5,7 @@
     resident.walk((x, z))            to a place on the floor
     resident.stop()                  comes to an end with what they do
     resident.live(True)              left alone, they do what there is to do
+    resident.visitor = (x, y, z)     the eyes of somebody who visits: now and then they look there
 
     resident.step(dt)                in every moment, just before the character's own step(dt)
 
@@ -12,6 +13,7 @@
 from `load`, and everything the page has to know goes to `tell`."""
 
 import math
+import random
 
 from .day import PAUSE, Day
 from .errand import Broken, Errand
@@ -23,6 +25,9 @@ DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls as
 STANDS = 1.5  # seconds until they step out of something they were pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
 FALLS = 1.8  # metres of floor that somebody needs who is pushed over
+SEES = 4.5  # metres: a visitor who is this close is looked at,
+IDLE, BUSY = 0.7, 0.25  # so often with nothing else to do, and so often over something,
+GLANCE = (2.0, 6.0)  # for so many seconds; then they think again
 RISES = 0.4  # metres a second: the floor under the feet after a push in the bath, or out of it
 
 
@@ -38,6 +43,9 @@ class Resident:
         self.lowering, self.within = None, None  # where that floor goes to by itself; the use of the bath that they stand in
         self.parts = {}  # (thing, part): 0 to 1, how doors and taps stand. Whoever moves one by hand writes it in here
         self.held = False  # a visitor has a hand on them
+        self.visitor = None  # where the eyes of a visitor are, or None; `character.look` is only needed when somebody sets it
+        self.eyes = random.Random(seed)  # not the dice of the day: that stays the same, whoever comes
+        self.glance, self.meets, self.looks = 0.0, True, False  # seconds until they think again; do they want to look, and do they
         self.evening = self.alive = self.asleep = False
         self.alone = self.stood = self.lies = self.wait = 0.0  # seconds since the last touch, of standing about, of lying in bed, until the next idea
         self.dt, self.moments = 1 / 30, 0
@@ -138,6 +146,7 @@ class Resident:
         if (self.character.busy or self.character.state == "led") and self.moments % 8 == 0:
             self.surround()
         self._rest()
+        self._look()
 
     def _go_on(self):
         """one moment of the errand"""
@@ -212,6 +221,22 @@ class Resident:
         if asleep != self.asleep:
             self.asleep = asleep
             self.tell(t="asleep", on=asleep)
+
+    def _look(self):
+        """now and then at the visitor, more often when they have nothing else to do"""
+        self.glance -= self.dt
+        if self.glance <= 0:
+            busy = getattr(self.errand, "phase", None) not in ("go", None)
+            self.meets, self.glance = self.eyes.random() < (BUSY if busy else IDLE), self.eyes.uniform(*GLANCE)
+        looks = False
+        if self.visitor is not None and self.meets and not self.asleep:
+            (x, y, z), (px, pz, _) = self.visitor, self.character.place_and_heading
+            looks = math.hypot(x - px, z - pz) < SEES
+        if looks:
+            self.character.look((x, y - self.lift, z))
+        elif self.looks:
+            self.character.look(None)
+        self.looks = looks
 
     # ---- what they could bump into ----
     @property

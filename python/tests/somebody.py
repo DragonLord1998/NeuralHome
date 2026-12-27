@@ -27,6 +27,7 @@ class Somebody:
         self.way, self.facing = [], None
         self.down, self.settling = 0.0, False
         self.things = None  # the boxes it was told of last
+        self.seen = []  # where it was told to look
 
     # ---- what a Resident asks for ----
     def place(self, x, z, a):
@@ -58,6 +59,9 @@ class Somebody:
 
     def boxes(self, rows):
         self.things = rows
+
+    def look(self, at):
+        self.seen.append(at)
 
     def play(self, motion, fade=0.5):
         if motion is not None:

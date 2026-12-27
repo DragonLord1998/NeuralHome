@@ -24,6 +24,7 @@ while True:
 | `begin()` | back to the start, when something is stuck |
 | `touched()` | say it when a visitor pushes or touches them: they wait again, and wake up. `resident.held = True` while a hand holds them |
 | `surround()` | gives the character the boxes around it. Say it before a push; on the way and after a fall it happens by itself |
+| `visitor = (x, y, z)` | where the eyes of a visitor are, `None` when nobody is there: closer than 4.5 m they look there now and then, seldom while they do something, never in their sleep |
 | `freest(ways)` | of several directions `(x, y, z)` for a push the one with the most free floor, up to the 1.8 m that somebody needs who falls; of several alike the first |
 | `parts[thing, part] = to` | a door, a tap or a lamp was moved by somebody else |
 | `lift` | metres: the floor under the feet is so much higher than that of the room, in the bath. Whoever draws the character adds it, and takes it away from places that are given to the character |
@@ -82,6 +83,7 @@ Say it last, after everything else that moves the hands: `turns` and `places` co
 | `now` | what is playing, a new object every time, or `None`: `t` in seconds can be written, `leaving` says that `play(None)` was called |
 | `spot` | x, z, angle: where the movement that is playing has its beginning. Can be written, so a chair takes them along to the table. In units of `rig.size` metres; metres if there is no `rig` |
 | `then` | what it would play next; `None` is written into it when something was broken off |
+| `look((x, y, z))` | looks at this place, or nowhere in particular with `None`. Only needed when `visitor` is set |
 | `boxes(rows)` | what stands around: x, y, z of the middle, width, height, depth, angle |
 | `state` | `"standing"` and `"led"` (by the hand) are asked for, everything else has any name |
 | `busy`, `settling` | it is off balance, falls or gets up; it is still putting its feet side by side |

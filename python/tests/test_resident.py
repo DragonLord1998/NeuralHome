@@ -324,6 +324,74 @@ class Disturbed(unittest.TestCase):
         self.assertAlmostEqual(float((life.flat.boxes((x, z), 2.2)[:, 1] - life.r.around((x, z))[:, 1]).max()), 0.1)
 
 
+class Visited(unittest.TestCase):
+    @staticmethod
+    def seen(life, seconds):
+        """how much of this time they look at the visitor, and how often they begin to"""
+        now, much, begins, n = life.r.looks, 0, 0, round(seconds / DT)
+        for _ in range(n):
+            before = now
+            life.moment()
+            now = bool(life.body.seen) and life.body.seen[-1] is not None
+            much, begins = much + now, begins + (now and not before)
+        return much / n, begins
+
+    def test_somebody_is_there(self):
+        """often when they only stand about, seldom over something they do, and never all the time"""
+        life = Life(seed=1)
+        self.seen(life, 20)
+        self.assertEqual(life.body.seen, [])  # a character without `look` will do as long as nobody comes
+        x, z, _ = life.body.place_and_heading
+        life.r.visitor = (x + 2, 1.6, z)
+        often, begins = self.seen(life, 900)
+        self.assertAlmostEqual(often, 0.7, delta=0.1)
+        self.assertTrue(20 < begins < 200, begins)
+        self.assertEqual({p for p in life.body.seen if p}, {(x + 2, 1.6, z)})
+        life.r.use("sofa", "sit")
+        life.until(lambda: life.phase() == "loop")
+        x, z, _ = life.body.place_and_heading
+        life.r.visitor = (x, 1.6, z + 2)
+        self.assertAlmostEqual(self.seen(life, 900)[0], 0.25, delta=0.1)
+
+    def test_nobody_to_see(self):
+        """too far away, gone, or they sleep: the eyes are let go once, and then nothing more is said"""
+        life = Life(seed=1)
+        x, z, _ = life.body.place_and_heading
+        for away in ((x + 4.6, 1.6, z), None):
+            life.r.visitor = (x, 1.6, z + 1)
+            self.assertIsNotNone(life.until(lambda: life.r.looks, 60))
+            life.r.visitor = away
+            life.moment()
+            self.assertIsNone(life.body.seen[-1])
+            told = len(life.body.seen)
+            self.assertEqual(self.seen(life, 30)[0], 0)
+            self.assertEqual(len(life.body.seen), told)
+        u = next(u for u in life.flat.uses if u["clip"] == "bed_sleep")
+        life.r.use(u["thing"], u["do"])
+        life.until(lambda: life.r.asleep)
+        x, z, _ = life.body.place_and_heading
+        life.r.visitor = (x, 1.6, z + 1)
+        self.assertEqual(self.seen(life, 60)[0], 0)
+
+    def test_from_the_floor_of_the_bath(self):
+        life = Life(seed=1)
+        x, z, _ = life.body.place_and_heading
+        life.r.lift, life.r.visitor = 0.1, (x, 1.6, z + 1)
+        life.until(lambda: life.r.looks, 60)
+        self.assertAlmostEqual(life.body.seen[-1][1], 1.5)
+
+    def test_the_day_stays_the_same(self):
+        days = []
+        for visitor in (None, (0.0, 1.6, 0.0)):
+            life = Life(seed=11)
+            life.r.visitor = visitor
+            life.r.live(True)
+            life.until(lambda life=life: False, 120)
+            days.append([(round(t, 2), m) for t, m in life.news])
+        self.assertTrue(days[0])
+        self.assertEqual(*days)
+
+
 class Alone(unittest.TestCase):
     def test_a_day(self):
         """half an hour alone: many different things, none that nobody has a movement for, no shower"""
