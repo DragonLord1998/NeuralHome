@@ -4,6 +4,7 @@ runs on the processor, which is enough for one room, or for the few things that 
 
     python tools/bake.py meshes.npz light.npz [rays]
     python tools/bake.py meshes.npz light.npz [rays] --keep old_meshes.npz old_light.npz [thing ...]     only what is new, and these things
+                                             (`sofa`, or `hall/room` for the walls and the floor of the hall)
     python tools/bake.py meshes.npz --look picture.png x y z  tx ty tz  [day|evening]"""
 
 import math
@@ -437,16 +438,22 @@ class Known:
         where = np.full(len(both), -1)
         where[back[:n]] = np.arange(n)
         self.at = where[back[n:]]  # for every point: the same point before, or -1
-        things = np.array([str(g[1]) for g in d["groups"]])[d["g"]]
-        self.at[np.isin(things, again)] = -1
         self.again, self.sheet, k = again, {}, 0
+        self.at[np.array([self.asked(g) for g in d["groups"]])[d["g"]]] = -1
         for q in sheets(old):
             self.sheet[self.key(old, q)], k = slice(k, k + q[4] * q[5]), k + q[4] * q[5]
+
+    def asked(self, part):
+        return str(part[1]) in self.again or f"{part[0]}/{part[1]}" in self.again
 
     def key(self, d, q):
         """a sheet by its part, its corner and its sides"""
         part = tuple(map(str, d["groups"][d["g"][q[0]]]))
-        return part if part[1] in self.again else (part, *np.round(np.concatenate(q[1:4]) * 1000).astype(int).tolist(), q[4], q[5])
+        return (part, *np.round(np.concatenate(q[1:4]) * 1000).astype(int).tolist(), q[4], q[5])
+
+    def of(self, d, q):
+        """where the light of a sheet is in the old file, or None if it has to be worked out"""
+        return None if self.asked(d["groups"][d["g"][q[0]]]) else self.sheet.get(self.key(d, q))
 
 
 def bake(path, to, rays, keep=(), again=()):
@@ -498,7 +505,7 @@ def bake(path, to, rays, keep=(), again=()):
     a, b = np.zeros((len(pts), 3), np.float32), np.zeros((len(pts), len(L.LAMPS)), np.float32)
     k = 0
     for q in net if known else ():
-        z, old = slice(k, k + q[4] * q[5]), known.sheet.get(known.key(d, q))
+        z, old = slice(k, k + q[4] * q[5]), known.of(d, q)
         if old:
             a[z], b[z], lit[z] = known.light["sheet_day"][old], known.light["sheet_lamp"][old], True
         k = z.stop

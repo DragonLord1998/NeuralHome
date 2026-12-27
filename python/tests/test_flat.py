@@ -106,6 +106,22 @@ class Meshes(unittest.TestCase):
                 moving = {(t["id"], p["id"]) for t in F.things.values() for p in t["parts"] if p["kind"] in ("hinge", "slide")}
                 self.assertTrue(moving <= {(b, c) for _, b, c in M.parts}, moving - {(b, c) for _, b, c in M.parts})
 
+    def test_throw(self):
+        """the throw on the sofa lies on the arm and hangs down on both sides, close to it and clear of the lamp beside it"""
+        F, M = Flat(HOME / "flat.json"), Mesh(HOME / "flat.bin")
+        throw, sofa, lamp = (M.part(("hall", t, part))["v"] for t, part in (("blanket", "ruffle"), ("sofa", ""), ("floor_lamp", "")))
+        x, y, z = throw.T
+        near = sofa[(abs(sofa[:, 0] - x.mean()) < 0.2) & (sofa[:, 2] > z.min() + 0.1)]  # the arm it lies on: along x, its sides at two z
+        top, outer = near[:, 1].max(), near[:, 2].max()
+        self.assertTrue(0 < y.max() - top < 0.04, (y.max(), top))
+        self.assertLess(z.max(), outer + 0.06)  # nowhere does it stand out into the air
+        for side in (z > outer, z < near[:, 2].max() - 0.2):
+            self.assertLess(y[side].min(), top - 0.15)
+        self.assertGreater(np.hypot(*(lamp[:, None, [0, 2]] - throw[::9, [0, 2]]).T).min(), 0.02)
+        size, at = F.things["blanket"]["size"], F.things["blanket"]["at"]  # and the plan knows how big it is
+        np.testing.assert_allclose(np.ptp(throw, 0)[[2, 1, 0]], size, atol=0.03)
+        np.testing.assert_allclose((throw.max(0) + throw.min(0))[[0, 2]] / 2, [at[0], at[2]], atol=0.03)
+
 
 class Browser(unittest.TestCase):
     def test_list(self):

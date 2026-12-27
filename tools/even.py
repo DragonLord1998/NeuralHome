@@ -3,7 +3,8 @@
     python even.py scene.npz light.npz
 
 A bevel a few millimetres wide lies half in a crack: its own light is black on one side and glaring on the other, and from a distance
-its edge breaks up into dots. The eye expects it to be about as bright as its surroundings that look the same way."""
+its edge breaks up into dots. The eye expects it to be about as bright as its surroundings that look the same way. The top of a skirting has
+only narrow faces: there a point far brighter than the others round it, because it looks into the crack behind, takes their light."""
 
 import sys
 
@@ -15,6 +16,21 @@ import layout as L
 NARROW = 0.008  # metres: a face lower than this is a bevel
 ROUND = 0.045  # how far to look for faces to take the light from
 DARK = 0.004
+CLOSE = 0.015  # so near is `round it`
+
+
+def glare(v, n, light, points):
+    """points more than four times as bright as the middle one of those round them that look the same way take its light"""
+    d, j = cKDTree(v[points]).query(v[points], k=min(16, len(points)), distance_upper_bound=CLOSE)
+    ok = np.isfinite(d)
+    j = np.where(ok, j, 0)
+    ok &= (n[points][:, None] * n[points][j]).sum(-1) > 0.6
+    all_ = np.where(ok, light[points].sum(1)[j], np.inf)
+    middle = np.argsort(all_, 1)[np.arange(len(points)), (ok.sum(1) - 1) // 2]
+    calm = light[points][j[np.arange(len(points)), middle]]
+    bad = (ok.sum(1) > 2) & (light[points].sum(1) > 4 * np.maximum(calm.sum(1), 0.02))
+    light[points[bad]] = calm[bad]
+    return int(bad.sum())
 
 
 def open_doors(light, g, groups):
@@ -45,7 +61,7 @@ def main(scene, file):
     wide = used & (size >= NARROW) & (flat == 0)
     light = np.concatenate([q["day"], q["lamp"]], 1).astype(np.float64)
     lit = light.sum(1) > DARK
-    new, done = light.copy(), 0
+    new, done, glaring = light.copy(), 0, 0
     for k in np.unique(g):
         a, b = np.nonzero(thin & (g == k))[0], np.nonzero(wide & (g == k))[0]
         if not len(a) or not len(b):
@@ -61,11 +77,13 @@ def main(scene, file):
         good = all_ > 1e-3
         new[a[good]] = (light[b][j[good]] * w[good][..., None]).sum(1) / all_[good][:, None]
         done += int(good.sum())
+        if s["groups"][k][1] == "room" and not good.all():
+            glaring += glare(v, n, new, a[~good])
     done += open_doors(new, g, [tuple(map(str, k)) for k in s["groups"]])
     out = {k: q[k] for k in q.files}
     d = q["day"].shape[1]
     print(
-        f"{int(thin.sum())} points on narrow faces, {done} take the light beside them, changed by {np.abs(new[:, :d] - light[:, :d]).mean(1)[thin].mean():.3f} on average"
+        f"{int(thin.sum())} points on narrow faces, {done} take the light beside them, changed by {np.abs(new[:, :d] - light[:, :d]).mean(1)[thin].mean():.3f} on average; {glaring} no longer glare"
     )
     out["day"], out["lamp"] = new[:, :d].astype(np.float32), new[:, d:].astype(np.float32)
     np.savez_compressed(file, **out)

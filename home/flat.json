@@ -71,7 +71,7 @@
 {"id":"book_hall","name":"Book","kind":"book","room":"hall","at":[-0.84,0.38,1.32],"turn":1.2708,"size":[0.15,0.03,0.21],"on":"coffee_table","small":true,"parts":[],"uses":[{"do":"read","label":"Read","stand":[-1.56,1.0,1.5708],"clip":"sofa_read","seat":[-2.2,0.43,1.0,1.5708],"touch":[-0.84,0.4,1.32],"fetch":[-1.56,1.25,1.5708],"holds":"book_hall"}]},
 {"id":"cushion_a","name":"Cushion","kind":"cushion","room":"hall","at":[-2.17,0.45,0.22],"turn":1.4208,"size":[0.45,0.42,0.15],"on":"sofa","small":true,"parts":[],"uses":[]},
 {"id":"cushion_b","name":"Cushion","kind":"cushion","room":"hall","at":[-2.18,0.45,1.64],"turn":1.6908,"size":[0.45,0.42,0.15],"on":"sofa","small":true,"parts":[],"uses":[]},
-{"id":"blanket","name":"Blanket","kind":"blanket","room":"hall","at":[-2.26,0.2,2.045],"turn":1.5708,"size":[0.24,0.45,0.9],"on":"sofa","parts":[],"uses":[]},
+{"id":"blanket","name":"Blanket","kind":"blanket","room":"hall","at":[-2.14,0.2,2.004],"turn":1.5708,"size":[0.4,0.42,0.54],"on":"sofa","parts":[],"uses":[]},
 {"id":"worktop_n","name":"Worktop","kind":"worktop","room":"kitchen","at":[1.675,0.0,-5.19],"turn":0.0,"size":[2.25,0.91,0.62],"parts":[
 {"id":"tap","kind":"tap","name":"Kitchen tap","pivot":[1.4,1.12,-5.3],"labels":["Turn on","Turn off"],"from":0.0,"to":1.0},
 {"id":"under_sink","kind":"hinge","name":"Cupboard under the sink","pivot":[1.1,0.45,-4.9],"labels":["Open","Close"],"axis":[0,1,0],"from":0.0,"to":-1.7},

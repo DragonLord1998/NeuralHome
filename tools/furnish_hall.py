@@ -438,10 +438,11 @@ def sofa_cushion(t):
 
 
 def blanket(t):
-    """thrown over the right arm of the sofa"""
-    arm = [(0, 0.155, 0.01, 0.19, 0.47, 0.90, 0.06, 0), (-0.55, 0.13, 0.09, 0.9, 0.20, 0.72, 0.05, 0)]  # in its own frame, from its foot at .20
-    at = lambda a, b: np.stack([a * 1.15 - 0.16 + 0.04 * b, 0 * a + 0.52, b * 0.62 + 0.02 + 0.05 * a], 1)
-    s = drape(1.15, 0.62, "waffle", arm, at, nu=64, runs=700, seed=5, thick=0.010, fold=0.012)
+    """thrown over the right arm of the sofa: it hangs down outside, and inside it just reaches the seat"""
+    # the arm and the seat in the throw's own frame, from its foot at .20; +x is the way to the seat
+    arm = [(-0.0515, 0.166, -0.11, 0.197, 0.472, 0.93, 0.055, 0), (0.497, 0.113, -0.03, 0.9, 0.226, 0.72, 0.04, 0)]
+    at = lambda a, b: np.stack([a * 0.84 - 0.121 + 0.03 * b, 0 * a + 0.43, b * 0.50 + 0.04 * a], 1)
+    s = drape(0.84, 0.50, "waffle", arm, at, nu=54, runs=700, seed=5, thick=0.012, fold=0.012)
     return {"ruffle": paint(s, "#c98a63")}
 
 
