@@ -1,5 +1,6 @@
 """python -m unittest discover python/tests     Every way through the flat, its boxes, its uses, and its mesh."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -104,6 +105,17 @@ class Meshes(unittest.TestCase):
                     self.assertEqual(len(q["v"]), q["f"].max() + 1)
                 moving = {(t["id"], p["id"]) for t in F.things.values() for p in t["parts"] if p["kind"] in ("hinge", "slide")}
                 self.assertTrue(moving <= {(b, c) for _, b, c in M.parts}, moving - {(b, c) for _, b, c in M.parts})
+
+
+class Browser(unittest.TestCase):
+    def test_list(self):
+        """browser.json names what a page can load from here while it runs, and nothing that is not there"""
+        root = HOME.parent
+        d = json.loads((root / "browser.json").read_text(encoding="utf-8"))
+        p = d["python"]["neuralhome"]
+        self.assertEqual({f.name for f in (root / p["at"]).glob("*.py")}, set(p["files"]))
+        for f in (*d["modules"].values(), *d["files"]["homes"]):
+            self.assertTrue((root / f).is_file(), f)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,18 @@
+{
+  "name": "NeuralHome",
+  "interface": 1,
+  "python": {
+    "neuralhome": {
+      "at": "python/neuralhome",
+      "files": ["__init__.py", "flat.py", "mesh.py"]
+    }
+  },
+  "modules": {
+    "home": "src/home.js",
+    "person": "src/person.js",
+    "math": "src/math.js"
+  },
+  "files": {
+    "homes": ["home/cabin.json", "home/flat.json"]
+  }
+}

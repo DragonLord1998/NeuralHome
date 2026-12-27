@@ -40,6 +40,10 @@ home.on('part', ({ thing, part, to }) => console.log(thing, part, to));
 
 All of it: [docs/interface.md](docs/interface.md). `demo/demo.js` uses nothing else.
 
+## From a web page, while it runs
+
+Everything here is also at `https://dragonlord1998.github.io/NeuralHome/`, as it lies in this folder, a minute after every change. A page can load it from there without a copy or a build: `import { createHome } from 'https://dragonlord1998.github.io/NeuralHome/src/home.js'`, with `base: 'https://dragonlord1998.github.io/NeuralHome/home/'`. `browser.json` says what there is to load. [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio) takes its parts that way.
+
 ## Use it from Python
 
 Only numpy is needed: `pip install ./python`
