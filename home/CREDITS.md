@@ -30,4 +30,4 @@ Rooms, furniture and light are built by the scripts in `tools`. The pictures in 
 
 ## Made with an image generator for this project
 
-With Nano Banana 3, run through Comfy Cloud. They show no real place and no real person: `rug_hall`, `rug_bed`, `rug_study`, `art` (the paintings and the print), `books` (covers), `splash` (kitchen tiles), `printed` (cushion fabric), `tv_lake` and `tv_reef` (television), `view_day` and `view_evening` (what lies outside).
+With Nano Banana 3, run through Comfy Cloud. None is a photograph and none shows a person; the view outside is an invented one that looks like Paris: `rug_hall`, `rug_bed`, `rug_study`, `art` (the paintings and the print), `books` (covers), `splash` (kitchen tiles), `printed` (cushion fabric), `tv_lake` and `tv_reef` (television), `view_day` and `view_evening` (what lies outside).
