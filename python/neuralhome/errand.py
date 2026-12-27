@@ -74,6 +74,7 @@ class Errand:
                 yield from self.go(u["step"]["stand"], on=True)
                 r.within = u
                 yield from self.over(moves["over"], u["step"]["stand"], 0.0, u["step"]["y"])
+                yield from self.inside(*u["stand"])  # whoever lies down turns first
                 yield from self.main(u, moves["main"])
                 yield from self.climb_out(u)
             elif any(a[:2] == [thing, "leaf"] for a in u.get("acts", ())) and (clear := self.clear(thing, u["stand"])):
@@ -98,7 +99,8 @@ class Errand:
             waited += r.dt
             yield
         m = None if m is LATER else m
-        lies, t = self.use.get("lie") and self.use["seat"], r.flat.things[self.use["thing"]]
+        lies, on = self.use.get("lie") and self.use["seat"], [a[0] for a in self.use.get("acts", ()) if a[1] == "blanket"] or [self.use["thing"]]
+        t = r.flat.things[on[0]]  # a book is read in the bed whose blanket moves
         if lies and t["kind"] == "bed" and t["size"][0] > WIDE:  # two cushions stand on the pillows, so one lies a little further down
             stand = [stand[0] - DOWN * math.sin(lies[3]), stand[1] - DOWN * math.cos(lies[3]), stand[2]]
         want, have = wish.get("seat"), m and m.about.get("seat")
@@ -115,19 +117,24 @@ class Errand:
 
     def climb_out(self, u):
         """over the edge of the bath, back to the floor of the room"""
-        r, e = self.r, self.r.character
+        r = self.r
         stand, high = u["step"]["stand"], u["step"]["y"]
         x, z, a = stand[0] + 0.65 * math.sin(stand[2]), stand[1] + 0.65 * math.cos(stand[2]), stand[2]
+        yield from self.inside(x, z, a)
+        yield from self.over(dict(needs(u))["back"], [x, z, a], high, 0.0)
+        r.within = None
+
+    def inside(self, x, z, a):
+        """to a place in the bath, if they are not there; no way leads through it"""
+        e = self.r.character
         yield from self.wait_up()
         at = e.place_and_heading
-        if math.hypot(at[0] - x, at[1] - z) > 0.1 or abs(level_turn(at[2] - a)) > 0.2:  # after a push it stands somewhere else in there
+        if math.hypot(at[0] - x, at[1] - z) > 0.1 or abs(level_turn(at[2] - a)) > 0.2:
             e.boxes([])
             e.walk([[x, z]], a)
             yield
             while e.walker.on:
                 yield
-        yield from self.over(dict(needs(u))["back"], [x, z, a], high, 0.0)
-        r.within = None
 
     def clear(self, door, at):
         """where one stands while this door swings, if it swings towards this place"""

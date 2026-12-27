@@ -1,5 +1,6 @@
 """python -m unittest discover python/tests     Somebody lives in both homes: uses everything, is disturbed, and is left alone."""
 
+import json
 import math
 import sys
 import unittest
@@ -15,6 +16,7 @@ from neuralhome.movements import seen_from  # noqa: E402
 from somebody import Somebody  # noqa: E402
 
 HOME = HERE.parents[2] / "home"
+LYING = json.loads((HERE.parents[2] / "tests" / "lying.json").read_text())  # how much room both example characters take
 DT = 1 / 30
 
 
@@ -95,7 +97,8 @@ class Uses(unittest.TestCase):
             if u.get("seat"):
                 left, up, ahead = wishes[-1][1]["seat"]
                 self.assertLess(math.hypot(left, ahead), 1.6)
-                self.assertAlmostEqual(up, (u.get("seat0") or u["seat"])[1], delta=0.006)
+                floor = u["step"]["y"] if u.get("step") else 0  # heights count from there
+                self.assertAlmostEqual(up, (u.get("seat0") or u["seat"])[1] - floor, delta=0.006)
         self.assertEqual([k for k, _ in needs(flat.use("bathtub", "shower"))][:2], ["over", "back"])
 
     def test_what_cannot_be_done(self):
@@ -162,6 +165,69 @@ class Uses(unittest.TestCase):
         life.until(lambda: life.phase() == "out")
         life.until(lambda: not life.r.holding[0])
         self.assertTrue(life.body.now and 4.3 < life.body.now.t < 4.6)
+
+    def test_a_seat_is_behind_whoever_sits_down(self):
+        """a movement knows where the seat is, but not that it is turned: only who lies down turns, and who has no movement so far"""
+        for home in ("flat", "cabin"):
+            for u in Flat(HOME / f"{home}.json").uses:
+                seat = u.get("seat0") or u.get("seat")
+                if seat and not u.get("lie") and u["clip"] not in ("bed_jump", "bed_bounce"):
+                    self.assertAlmostEqual(math.remainder(seat[3] - u["stand"][2], 2 * math.pi), 0, delta=0.01, msg=u["clip"])
+
+    def test_whoever_lies_goes_through_no_wall(self):
+        """both example characters in the bath, in every bed and on the sofa: the head is at the end that is meant for it, and the feet are too"""
+        clips = set()
+        for home in ("flat", "cabin"):
+            flat = Flat(HOME / f"{home}.json")
+            for u in flat.uses:
+                if not u.get("lie") or u["clip"] not in LYING:
+                    continue
+                clips.add(u["clip"])
+                t = flat.things[next((a[0] for a in u.get("acts", ()) if a[1] == "blanket"), u["thing"])]
+                (sx, high, sz, to), way = u["seat"], u["stand"][2]
+                side = -1 if dict(needs(u))["main"].get("head") == "right" else 1
+
+                def there(left, ahead, sx=sx, sz=sz, way=way, side=side, t=t):
+                    """from where they stood to the middle of the thing: along its width and its depth"""
+                    x, z = sx + side * left * math.cos(way) + ahead * math.sin(way), sz - side * left * math.sin(way) + ahead * math.cos(way)
+                    x, z, a = x - t["at"][0], z - t["at"][2], t["turn"]
+                    return x * math.cos(a) - z * math.sin(a), x * math.sin(a) + z * math.cos(a)
+
+                for who, body in LYING[u["clip"]].items():
+                    with self.subTest(f"{home}: {u['thing']} {u['do']}, {who}"):
+                        (x, _, z), a = body["head"], way
+                        x, z = side * x * math.cos(a) + z * math.sin(a), -side * x * math.sin(a) + z * math.cos(a)
+                        self.assertGreater((x * math.sin(to) + z * math.cos(to)) / math.hypot(x, z), 0.9)
+                        for low, x0, x1, z0, z1 in body["slices"]:
+                            wide, deep = t["size"][0] / 2, t["size"][2] / 2
+                            if t["kind"] == "bath":  # an elbow may touch its wall, which is 8 cm thick
+                                if high + low > t["size"][1]:
+                                    continue
+                                half, k = flat.plan["water"]["bath"]["half"], min(1, max(0, (high + low + 0.06 - 0.16) / 0.17))
+                                wide, deep = (half[0][i] + (half[1][i] - half[0][i]) * k + (0, 0.035)[i] for i in (0, 1))
+                            elif t["kind"] == "bed":
+                                wide = 9.0  # there is only air beside it
+                            for x, z in (there(x, z) for x in (x0, x1) for z in (z0, z1)):
+                                self.assertTrue(abs(x) < wide and abs(z) < deep, (round(high + low, 2), round(x, 2), round(z, 2)))
+        self.assertEqual(clips, set(LYING))
+
+    def test_into_the_bath(self):
+        """they step in, turn round, and only then lie down, with the hips on its floor; and they come out again"""
+        life = Life()
+        u = life.flat.use("bathtub", "bathe")
+        life.r.use("bathtub", "bathe")
+        self.assertIsNotNone(life.until(lambda: life.phase() == "in"))
+        self.assertAlmostEqual(life.r.lift, u["step"]["y"])
+        life.until(lambda: life.phase() == "loop")
+        x, z, a = life.body.place_and_heading
+        self.assertLess(math.hypot(x - u["stand"][0], z - u["stand"][1]), 0.02)
+        self.assertAlmostEqual(math.remainder(a - u["stand"][2], 2 * math.pi), 0, delta=0.05)
+        left, up, ahead = dict(needs(u))["main"]["seat"]
+        self.assertEqual((abs(left), abs(up)), (0, 0))
+        self.assertLess(ahead, 0)
+        life.r.stop()
+        self.assertIsNotNone(life.until(life.idle, 30))
+        self.assertEqual((life.r.lift, life.r.within), (0, None))
 
     def test_over_the_edge_of_the_bath(self):
         life, high = Life(), []

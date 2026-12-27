@@ -103,7 +103,7 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 | Until the page can be used, files on the same computer | 3 to 4 s |
 | A picture of the living room, 960 x 600, smoothed four times | 14 ms |
 | Page test | 63 checks, 47 s |
-| Python tests | 40 tests, 70 s of processor time; every way between all places where something is used |
+| Python tests | 43 tests, 70 s of processor time; every way between all places where something is used |
 
 ## Still open
 

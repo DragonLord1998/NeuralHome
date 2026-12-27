@@ -528,7 +528,16 @@ thing(
     block=False,
     on="bedside_s",
     uses=[
-        use("read", "Read in bed", "bed_read", (1.30, SOUTH_EDGE + GAP, SOUTH), (0.62, 0.52, 6.82, EAST), touch=(0.355, 0.52, 7.60), holds="book_bed")
+        use(
+            "read",
+            "Read in bed",
+            "bed_read",
+            (1.30, SOUTH_EDGE + GAP, SOUTH),
+            (0.86, 0.52, 6.82, WEST),
+            lie=True,
+            touch=(0.355, 0.52, 7.60),
+            holds="book_bed",
+        )
     ],
 )
 thing("alarm", "Alarm clock", "clock", "bedroom", (0.35, 5.34), EAST, (0.10, 0.12, 0.06), y=0.50, small=True, block=False, on="bedside_n")
@@ -1114,8 +1123,8 @@ for d, l, k in (("shower", "Take a shower", "shower_soap"), ("hair", "Wash hair"
 more(
     "bathtub",
     dict(
-        use("bathe", "Take a bath", "bath_lie", (4.54, 0.42, NORTH), (4.84, TUB_FLOOR, 0.42, WEST), lie=True),
-        step=dict(clip="tub_step", stand=(4.54, 1.07, NORTH), y=TUB_FLOOR),
+        use("bathe", "Take a bath", "bath_lie", (4.38, 0.42, WEST), (4.63, TUB_FLOOR, 0.42, EAST), lie=True),  # the feet to the tap
+        step=dict(clip="tub_step", stand=(4.38, 1.07, NORTH), y=TUB_FLOOR),
     ),
     use("clean", "Clean the bath", "tub_scrub", (4.45, 1.07, NORTH), touch=(4.45, 0.50, 0.62), holds="cloth"),
 )

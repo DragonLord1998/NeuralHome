@@ -28,8 +28,8 @@ def wanted(clip, stand, seat=None, touch=None, lie=False, **more):
     w = dict(clip=clip, **more)
     if seat:
         w["seat"] = seen_from(stand, seat)
-        if lie:
-            w["head"] = "left" if math.sin(seat[3] - stand[2]) > 0 else "right"
+        if lie and abs(across := math.sin(seat[3] - stand[2])) > 0.5:  # not in the bath, where one lies down straight back
+            w["head"] = "left" if across > 0 else "right"
     if touch:
         w["touch"] = seen_from(stand, touch)
     return w
@@ -37,13 +37,15 @@ def wanted(clip, stand, seat=None, touch=None, lie=False, **more):
 
 def needs(u):
     """all the movements for a use of the home (`Flat.use`), one after the other: [(part of the errand, wish), ...]"""
-    out = []
+    out, seat = [], u.get("seat0") or u.get("seat")
     if s := u.get("step"):  # over the edge of the bath and back. The floor there is raised by the Resident (`lift`), so the step itself goes level
         out += [("over", wanted(s["clip"], s["stand"], up=0.0)), ("back", wanted(s["clip"], s["stand"], up=0.0, reverse=True))]
     if f := u.get("fetch"):
         at = u.get("touch") or [f[0] + 0.45 * math.sin(f[2]), 1.0, f[1] + 0.45 * math.cos(f[2])]
         out.append(("take", wanted("pick_up" if at[1] < LOW else TAKE, f, touch=at)))
-    main = wanted(u["clip"], u["stand"], u.get("seat0") or u.get("seat"), lie=u.get("lie", False))
+    if s and seat:  # heights count from the floor under the feet
+        seat = [seat[0], seat[1] - s["y"], *seat[2:]]
+    main = wanted(u["clip"], u["stand"], seat, lie=u.get("lie", False))
     if u.get("touch") and not f:
         moves = u.get("seat0") and u.get("seat")  # the hand only gets to work when the chair is at the table
         main["touch"] = seen_from(slid(u["stand"], u["seat0"], u["seat"]) if moves else u["stand"], u["touch"])
