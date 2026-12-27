@@ -28,7 +28,7 @@ const HIGH = 0.38, // tangent of half the angle that the picture is high
   PASSING = 1.55, // and on the way from one place to another, where a wall is close
   LOST = 0.1, // seconds between two looks whether such a person is hidden
   SOON = 0.35, // seconds: it looks for a place for where somebody who falls will be then
-  LET_GO = 0.6, // seconds after the last turn by hand until it does that
+  LET_GO = 0.25, // seconds after the last turn by hand until it does that
   // places of the picture, x and y from -1 to 1, where nothing should stand close to the eye
   FRONT = [-0.8, -0.35, 0.35, 0.8].flatMap((x) => [-0.8, -0.35, 0.2].map((y) => [x, y])),
   // what one wants to see of somebody, and how much it matters: the head first and then the middle
@@ -340,6 +340,7 @@ export class Eye {
     const at = low || points[1][0],
       space = this.spaceAt(at),
       boxes = this.around(at),
+      main = points.filter(([, weight]) => weight > 1),
       lying = low || Math.abs(points[0][0][1] - points[1][0][1]) < 0.3,
       now = add(at, this.away(this), this.back),
       body = points[0][0].map((v, i) => v - points[1][0][i]);
@@ -369,6 +370,7 @@ export class Eye {
       if (score + 6 < most) continue; // whatever is seen from there, it cannot win
       const seen = this.shows(v.eye, points, boxes);
       score += 6 * seen;
+      if (low) score -= 4 * (1 - this.shows(v.eye, main, boxes)); // of somebody who falls one wants to see head and body
       if (score < most) continue;
       for (const [x, y] of FRONT) if (this.sees(v.eye, Eye.ray(v, x, y), close, boxes) < close) score -= 2.5 / FRONT.length;
       for (const t of low && score > most ? [0.35, 0.7] : []) {
@@ -445,7 +447,7 @@ export class Eye {
       this.pitch += (this.best.pitch - this.pitch) * soft(1.8);
       if (Math.abs(this.best.yaw - this.yaw) + Math.abs(this.best.pitch - this.pitch) < 0.01) this.best = null;
     }
-    this.now += (Math.min(this.far, this.near) - this.now) * soft(this.byHand || this.alone < 1 ? 9 : 2.5);
+    this.now += (Math.min(this.far, this.near) - this.now) * soft(this.byHand || this.alone < 1 ? 9 : this.low ? 7 : 2.5); // a fall is over in a second
     this.aside += (this.asideTo - this.aside) * soft(7);
     this.up += (this.upTo - this.up) * soft(7);
     const free = (this.low ? this.above(high) : this.reach(this.away(this), this.now, 0.05, this.at, this.room)) || NEAREST;
@@ -476,7 +478,7 @@ export class Eye {
       most = all.filter(([, weight]) => weight > 1);
     if (this.shows(v.eye, most, boxes) > 0.99 && !this.outsideOf(v, most.slice(0, most.length / 2))) return;
     this.best = this.choose(all, null, at);
-    if (!this.best.all) this.lost = -4 * LOST; // there is nothing better for the moment
+    if (!this.best.all) this.lost = -LOST; // there is nothing better for the moment, but they still move
     this.near = this.best.near;
     this.over = this.best.over;
     this.byHand = false;

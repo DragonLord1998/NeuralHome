@@ -180,3 +180,64 @@ for (const [aspect, covered, hand, how] of [
     assert.ok(least > 0.95 && heights.at(-1) < 2.3, `${least.toFixed(2)} to ${heights.at(-1).toFixed(2)} m`);
     assert.ok(heights[Math.floor(0.05 * heights.length)] > 1.1 && heights[Math.floor(0.95 * heights.length)] < 1.65);
   });
+
+// NeuralStudio had this: the eye three metres away beside the kitchen, somebody falls behind a dining chair, and its back stays before their face
+test('whoever falls behind a chair is not hidden for long', () => {
+  const { every, roles, falls } = JSON.parse(gunzipSync(readFileSync(root + 'tests/falls.json.gz'))),
+    LOW = ['falling', 'lying', 'getting up'],
+    [EYE, HEAD] = [
+      [1.38, 1.33, -2.55],
+      [1.6, 0.54, 0.63],
+    ],
+    home = open(),
+    inside = ([x, y, z]) =>
+      home.plan.things.some((t) =>
+        (t.boxes || []).some(([a, b, c, w, h, d, turn]) => {
+          const [p, q, cos, sin] = [x - a, z - c, Math.cos(turn), Math.sin(turn)];
+          return Math.abs(y - b) < h / 2 && Math.abs(cos * p - sin * q) < w / 2 + 0.05 && Math.abs(sin * p + cos * q) < d / 2 + 0.05;
+        }),
+      );
+  let many = 0;
+  for (const [n, rows] of falls.entries()) {
+    const first = rows.findIndex(([state]) => LOW.includes(state)),
+      k = 3 * roles.indexOf('head'),
+      there = rows[first][1].slice(k, k + 3).map((v) => v / 100),
+      move = [HEAD[0] - there[0], 0, HEAD[2] - there[2]],
+      at = (row) => Object.fromEntries(roles.map((r, i) => [r, row[1].slice(3 * i, 3 * i + 3).map((v, j) => v / 100 + move[j])])),
+      free = (p) => Math.abs(p[0]) < 2.6 && Math.abs(p[2]) < 2.3 && !inside(p);
+    if (!rows.slice(first).every((row) => [at(row).hips, at(row).chest, at(row).head].every(free))) continue; // this one would lie in the table
+    many++;
+    for (const moved of [false, true]) {
+      const eye = new Eye(home, 1180 / 820),
+        begin = Math.max(0, first - 3);
+      eye.up = eye.upTo = 0.07;
+      home.places = at(rows[begin]);
+      eye.at = [...home.places.hips];
+      eye.yaw = Math.atan2(EYE[0] - HEAD[0], EYE[2] - HEAD[2]);
+      let pictures = 0,
+        hidden = 0,
+        long = 0,
+        longest = 0;
+      for (let time = begin * every; time < every * (rows.length - 1); time += MOMENT) {
+        const i = Math.floor(time / every),
+          t = time / every - i,
+          [a, b] = [at(rows[i]), at(rows[i + 1])],
+          low = LOW.includes(rows[i][0]);
+        home.places = Object.fromEntries(roles.map((r) => [r, a[r].map((v, j) => v + t * (b[r][j] - v))]));
+        if (moved && time < (first + 1) * every) eye.closer(1); // a hand is at the picture until they fall
+        eye.step(MOMENT, low);
+        if (!low) continue;
+        const v = eye.view(1180 / 820),
+          most = [home.places.head, home.places.chest].map((q) => [q, 1]),
+          seen = eye.shows(v.eye, most, eye.around(eye.at)) === 1 && !eye.outsideOf(v, most);
+        pictures++;
+        long = seen ? 0 : long + MOMENT;
+        hidden += !seen;
+        longest = Math.max(longest, long);
+      }
+      const says = `fall ${n}${moved ? ', view held by a hand until then' : ''}: hidden in ${hidden} of ${pictures} pictures, ${longest.toFixed(2)} s at once`;
+      assert.ok(hidden < 0.065 * pictures && longest < 0.65, says);
+    }
+  }
+  assert.ok(many > 5, `${many} falls`);
+});
