@@ -56,7 +56,7 @@ test('from over the bath one does not look through the frame of its screen', () 
 test('nothing that can be seen is left away', () => {
   let state = 7;
   const chance = () => (state = (state * 48271) % 2147483647) / 2147483647;
-  for (const name of ['flat', 'cabin']) {
+  for (const name of ['flat', 'cabin', 'studio']) {
     const home = open(name),
       { rooms, walls, openings } = home.plan,
       into = ([x0, z0, x1, z1], y = 0.1 + 2.3 * chance()) => [x0 + (x1 - x0) * chance(), y, z0 + (z1 - z0) * chance()];
@@ -95,6 +95,6 @@ test('nothing that can be seen is left away', () => {
         assert.ok(x / z >= part[0] && x / z <= part[1] && y / z >= part[2] && y / z <= part[3], `${name}: ${p} in ${room.id} from ${eye}: ${part}`);
       }
     }
-    assert.ok(name === 'cabin' || through > 100, `${through}`);
+    assert.ok(name !== 'flat' || through > 100, `${through}`);
   }
 });

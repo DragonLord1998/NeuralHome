@@ -12,7 +12,7 @@ python serve.py
 
 Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap the floor to walk, tap a thing to use it; `W A S D` and the arrow keys walk too, the wheel or two fingers zoom. A blanket can be pulled. "Things" lists everything in the room that can be switched or opened, also for the keyboard. `?home=cabin` shows a second, small home.
 
-**Where it stands (28 December 2026):** works, online: a furnished flat and a small cabin. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, online: a furnished flat, a small cabin, and an empty bright room to look at somebody. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## What works
 
@@ -79,6 +79,8 @@ resident.step(1 / 30)  # in every moment, before the character's own step
 `Held` puts what they use into their hands, `Water` says where water runs for those who have no page. [docs/character.md](docs/character.md) shows both, and lists the few things the character has to offer. The `Engine` of [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) does; none of it is imported here.
 
 ## Make your own room
+
+`home/studio.json` is a bright room without furniture in the way, for a page that wants to show somebody or their clothes (`layouts/studio.py`, 60 lines).
 
 `python tools/make.py cabin --rays 64` builds the small home from its layout, a Python file of 150 lines. [docs/make-your-own.md](docs/make-your-own.md) shows how to go on from there, [docs/format.md](docs/format.md) explains the files. The light is worked out beforehand, by day and for every lamp on its own; an ordinary processor is enough for one room, for a whole flat a graphics card by NVIDIA helps a lot.
 

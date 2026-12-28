@@ -13,6 +13,6 @@
     "math": "src/math.js"
   },
   "files": {
-    "homes": ["home/cabin.json", "home/flat.json"]
+    "homes": ["home/cabin.json", "home/flat.json", "home/studio.json"]
   }
 }

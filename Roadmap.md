@@ -1,12 +1,13 @@
 # Roadmap of NeuralHome
 
-**Status on 28 December 2026:** works, online: a furnished flat and a small cabin.
+**Status on 28 December 2026:** works, online: a furnished flat, a small cabin, and an empty bright room to look at somebody.
 
 Every change that finishes something also brings this list up to date. "Done" means: tested, and online with that change.
 
 ## Done
 
 - [x] A flat, and a small cabin as a second example, where doors, lamps, taps, drawers, windows, beds and more can be used
+- [x] A bright room with two wide windows and nothing in the way, for pages that only show somebody or their clothes; it is a tenth of the flat's size (`home/studio.json`)
 - [x] Beds, sofa, armchair, blankets and cushions that give way, and water that flows and splashes
 - [x] Somebody who lives there: walks to things, uses them and finds something to do
 - [x] Things lie in the hand with the fingers closed round them, in the light of the place where they are held

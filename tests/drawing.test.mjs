@@ -8,7 +8,7 @@ import { open } from './home.mjs';
 import { sitting } from './somebody.js';
 
 test('ordinary things come before glass, screens and lamps, and no triangle is lost', () => {
-  for (const name of ['flat', 'cabin']) {
+  for (const name of ['flat', 'cabin', 'studio']) {
     const { head, data } = open(name),
       { pos } = data,
       was = data.tri.slice(),

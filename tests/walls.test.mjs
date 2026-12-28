@@ -89,7 +89,7 @@ function inOnePlane(triangles, least) {
 
 // only the strips under the ceiling cross in the corners, 1 cm² in the same colour
 test('no two walls lie in one plane', () => {
-  for (const name of ['flat', 'cabin'])
+  for (const name of ['flat', 'cabin', 'studio'])
     assert.deepEqual(
       inOnePlane(
         triangles(open(name), (g) => g.thing === 'room'),

@@ -93,7 +93,7 @@ for (const [aspect, how] of [
   [PHONE, 'on a phone'],
 ])
   test(`${how} the face of whoever uses something is always in it, with room above`, () => {
-    for (const name of ['flat', 'cabin']) {
+    for (const name of ['flat', 'cabin', 'studio']) {
       const home = open(name);
       for (const t of home.plan.things) {
         for (const u of t.uses) {
@@ -213,7 +213,7 @@ function visible(eye, u, aspect) {
 }
 
 test('one sees more than half of whoever uses something, wherever one looked from before', () => {
-  for (const name of ['flat', 'cabin']) {
+  for (const name of ['flat', 'cabin', 'studio']) {
     const home = open(name);
     for (const aspect of [1180 / 820, 820 / 1180, PHONE]) {
       for (const t of home.plan.things) {
@@ -234,7 +234,7 @@ test('one sees more than half of whoever uses something, wherever one looked fro
 });
 
 test('what somebody uses is drawn, wherever the eye stands', () => {
-  for (const name of ['flat', 'cabin']) {
+  for (const name of ['flat', 'cabin', 'studio']) {
     const home = whole(name);
     for (const aspect of [1180 / 820, 820 / 1180, PHONE]) {
       for (const t of home.plan.things) {
@@ -257,7 +257,7 @@ test('what somebody uses is drawn, wherever the eye stands', () => {
 });
 
 test('the room inside a thing is empty: only what is right in front of the eye is left out', () => {
-  for (const name of ['flat', 'cabin']) {
+  for (const name of ['flat', 'cabin', 'studio']) {
     const home = whole(name);
     for (const t of home.plan.things.filter((t) => t.boxes?.length > 1 && t.kind !== 'plant')) {
       const g = home.groups.find((g) => g.thing === t.id && !g.part),

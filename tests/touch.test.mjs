@@ -8,7 +8,7 @@ import { lying } from './somebody.js';
 const near = (a, b, far, what) => assert.ok(Math.abs(a - b) < far, `${what}: ${a} instead of ${b}`);
 
 test('walls have the form of surfaces and stand round every room', () => {
-  for (const name of ['flat', 'cabin']) {
+  for (const name of ['flat', 'cabin', 'studio']) {
     const home = open(name),
       { walls } = home,
       { rooms, openings } = home.plan,
