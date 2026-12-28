@@ -1,0 +1,66 @@
+{
+ "sam": {
+  "chair_sit": {
+   "ready": {
+    "behind": 0.091,
+    "ahead": 0.13
+   },
+   "made": {
+    "behind": 0.09,
+    "ahead": 0.13
+   }
+  },
+  "chair_eat": {
+   "ready": {
+    "behind": 0.09,
+    "ahead": 0.16
+   },
+   "made": {
+    "behind": 0.09,
+    "ahead": 0.162
+   }
+  },
+  "chair_drink": {
+   "ready": {
+    "behind": 0.091,
+    "ahead": 0.13
+   },
+   "made": {
+    "behind": 0.09,
+    "ahead": 0.13
+   }
+  }
+ },
+ "alex": {
+  "chair_sit": {
+   "ready": {
+    "behind": 0.2,
+    "ahead": 0.03
+   },
+   "made": {
+    "behind": 0.122,
+    "ahead": 0.111
+   }
+  },
+  "chair_eat": {
+   "ready": {
+    "behind": 0.203,
+    "ahead": 0.09
+   },
+   "made": {
+    "behind": 0.125,
+    "ahead": 0.206
+   }
+  },
+  "chair_drink": {
+   "ready": {
+    "behind": 0.2,
+    "ahead": 0.03
+   },
+   "made": {
+    "behind": 0.122,
+    "ahead": 0.111
+   }
+  }
+ }
+}

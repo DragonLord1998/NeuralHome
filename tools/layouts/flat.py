@@ -237,57 +237,61 @@ thing(
     parts=[part("draw", "slide", (-1, 0, 0), (8.60, 1.2, 7.93), 0, 1.35, ("Draw", "Open"))],
 )
 
+DINING = 4.45  # the middle of the table; behind the chairs there is still a way into the kitchen
 thing(
     "dining_table",
     "Dining table",
     "table",
     "hall",
-    (7.55, 4.35),
+    (7.55, DINING),
     SOUTH,
     (1.60, 0.74, 0.85),
-    uses=[use("clean", "Wipe the table", "table_wipe", (6.42, 4.35, EAST), touch=(6.95, 0.74, 4.35), holds="cloth")],
+    uses=[use("clean", "Wipe the table", "table_wipe", (6.42, DINING, EAST), touch=(6.95, 0.74, DINING), holds="cloth")],
 )
 CHAIR = [(0, 0.23, 0.02, 0.44, 0.46, 0.44, 0.03), (0, 0.66, -0.20, 0.42, 0.30, 0.05, 0.02)]
 
 
-def dining_chair(name, u, v, turn, out, side):
-    """pushed in it stands at u, v; to sit down it is drawn out to `out` and turned to the free side, then it goes back with the person"""
-    step = 1 if side == EAST else -1
+def dining_chair(name, u, turn, out, side):
+    """it stands so far from the table that the trunk is free of its edge, also while one leans forwards to eat; to sit down it is drawn out
+    until one sits at `out`, turned to the free side, and then it goes back with the person"""
+    step, ahead = 1 if side == EAST else -1, 1 if turn == SOUTH else -1
+    edge = DINING - ahead * 0.425
+    sits, plate = edge - ahead * FREE, edge + ahead * PLATE
     stand = (out[0] + step * (0.22 + GAP), out[1], side)
-    where = lambda at, a: (at[0] + (step * 0.08 if a == side else 0), 0.46, at[1] + (0 if a == side else (0.08 if a == SOUTH else -0.08)), a)
-    near = (u, v - 0.12 if turn == SOUTH else v + 0.12)
+    seat, seat0 = (u, 0.46, sits, turn), (out[0] + step * 0.08, 0.46, out[1], side)
     thing(
         name,
         "Chair",
         "chair",
         "hall",
-        (u, v),
+        (u, sits - ahead * 0.04),  # 21.5 cm from the back rest to where the hips are: that is room for fuller ones as well
         turn,
         (0.46, 0.80, 0.50),
         proxy=CHAIR,
         uses=[
-            use("sit", "Sit down", "chair_sit", stand, where(near, turn), seat0=where(out, side)),
-            use("eat", "Have something", "chair_eat", stand, where(near, turn), seat0=where(out, side), touch=(u, 0.74, 4.35)),
+            use("sit", "Sit down", "chair_sit", stand, seat, seat0=seat0),
+            use("eat", "Have something", "chair_eat", stand, seat, seat0=seat0, touch=(u, 0.74, plate)),
         ],
-        parts=[part("draw", "chair", UP, (u, 0, v), 0, 1, ("Draw out", "Push in"))],
+        parts=[part("draw", "chair", UP, (u, 0, sits - ahead * 0.04), 0, 1, ("Draw out", "Push in"))],
     )
 
 
-dining_chair("chair_nw", 7.17, 3.86, SOUTH, (6.98, 3.52), WEST)
-dining_chair("chair_ne", 7.93, 3.86, SOUTH, (8.18, 3.52), EAST)
-dining_chair("chair_sw", 7.17, 4.84, NORTH, (6.98, 5.20), WEST)
-dining_chair("chair_se", 7.93, 4.84, NORTH, (8.14, 5.14), EAST)
+FREE, PLATE = 0.245, 0.225  # from the edge of the table to where one sits, and to the middle of the plate
+dining_chair("chair_nw", 7.22, SOUTH, (6.98, 3.70), WEST)
+dining_chair("chair_ne", 7.88, SOUTH, (8.18, 3.70), EAST)
+dining_chair("chair_sw", 7.22, NORTH, (6.98, 5.20), WEST)
+dining_chair("chair_se", 7.88, NORTH, (8.14, 5.12), EAST)
 thing(
     "dining_lamp",
     "Pendant lamp",
     "lamp",
     "hall",
-    (7.55, 4.35),
+    (7.55, DINING),
     SOUTH,
     (0.42, 0.95, 0.42),
     y=1.62,
     block=False,
-    parts=[part("light", "switch", None, (7.55, 1.75, 4.35), 0, 1, ("Switch on", "Switch off"))],
+    parts=[part("light", "switch", None, (7.55, 1.75, DINING), 0, 1, ("Switch on", "Switch off"))],
 )
 thing(
     "switch_hall",
@@ -1080,7 +1084,7 @@ more("cupboards", use("open", "Open the wall cupboard", "cupboard_open", (8.20, 
 more("coffee_table", use("wipe", "Clean the low table", "low_wipe", (5.90, 6.50, WEST), touch=(5.45, 0.395, 6.50), holds="cloth"))
 more("bookshelf", use("put", "Put a book back", "shelf_put", (4.75, 3.72, NORTH), touch=(4.75, 1.28, 3.30), holds="book"))
 more("shelf_study", use("put", "Put a book back", "shelf_put", (1.40, 3.42, SOUTH), touch=(1.40, 1.28, 3.78), holds="book"))
-more("dining_table", use("set", "Set the table", "table_set", (6.42, 4.35, EAST), touch=(6.84, 0.77, 4.35), holds="plate"))
+more("dining_table", use("set", "Set the table", "table_set", (6.42, DINING, EAST), touch=(6.84, 0.77, DINING), holds="plate"))
 more("fruit", use("eat", "Eat an apple", "eat_apple", (8.08, 1.10, NORTH + 0.55), holds="apple"))
 more("cup_kitchen", use("drink", "Drink", "drink", (7.10, 0.95, NORTH), holds="cup_kitchen"))
 more("broom", use("mop", "Mop the floor", "mop_floor", (7.55, 1.75, SOUTH), fetch=(7.22, 2.62, WEST), touch=(6.84, 1.10, 2.62), holds="mop"))
@@ -1213,7 +1217,7 @@ WATER = dict(
 
 # lamp, where the light is (u, height, v), radius of the shade, how much goes up, down and through the shade, colour, strength
 LAMPS = [
-    ("dining_lamp", 7.55, 1.72, 4.35, 0.10, 0.15, 1.0, 0.10, (1.0, 0.74, 0.46), 1.5),
+    ("dining_lamp", 7.55, 1.72, DINING, 0.10, 0.15, 1.0, 0.10, (1.0, 0.74, 0.46), 1.5),
     ("floor_lamp", 3.62, 1.42, 7.84, 0.10, 0.9, 0.9, 0.45, (1.0, 0.70, 0.42), 0.9),
     ("fan", 6.00, 2.24, 6.50, 0.10, 0.05, 1.0, 0.8, (1.0, 0.78, 0.52), 1.5),
     ("lamp_kitchen", 7.55, 2.42, 1.70, 0.16, 0.10, 1.0, 0.8, (1.0, 0.82, 0.60), 1.5),

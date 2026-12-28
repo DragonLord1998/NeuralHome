@@ -74,6 +74,22 @@ class Plans(unittest.TestCase):
                     self.assertIn(phase, ("once", "in", "loop", "out"))
                     self.assertLessEqual(a, b)
 
+    def test_room_at_a_table(self):
+        """on a chair the hips stay free of its back rest and the trunk of the edge of the table, also with a movement that was made for
+        somebody else. Sam and Alex were measured by tests/sitting.py"""
+        people = json.loads((HOME.parent / "tests" / "sitting.json").read_text())
+        need = {k: max(m[k] for clips in people.values() for how in clips.values() for m in how.values()) for k in ("behind", "ahead")}
+        for F in self.each():
+            tops = [b for t in F.things.values() if t["kind"] in ("table", "desk") for b in t["boxes"] if b[1] > 0.6 and b[3] > 1]
+            for u in (u for u in F.uses if u.get("seat") and F.things[u["thing"]]["kind"] == "chair"):
+                x, _, z, way = u["seat"]
+                ahead = lambda b: (b[0] - x) * np.sin(way) + (b[2] - z) * np.cos(way)
+                for b in (b for b in F.things[u["thing"]]["boxes"] if b[1] > 0.55):  # a stool has no back rest
+                    self.assertGreater(-ahead(b) - b[5] / 2, need["behind"] + 0.01, f"back rest of {u['thing']}")
+                if u.get("seat0"):  # this chair stands at a table
+                    edge = min(ahead(b) - b[5] / 2 for b in tops if ahead(b) > 0)
+                    self.assertGreater(edge, need["ahead"], f"table before {u['thing']}")
+
     def test_track(self):
         for F in self.each():
             a, b = max(((F.start[:2], u["stand"][:2]) for u in F.uses), key=lambda q: np.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]))
