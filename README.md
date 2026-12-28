@@ -12,6 +12,8 @@ python serve.py
 
 Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap the floor to walk, tap a thing to use it; `W A S D` and the arrow keys walk too, the wheel or two fingers zoom. A blanket can be pulled. "Things" lists everything in the room that can be switched or opened, also for the keyboard. `?home=cabin` shows a second, small home.
 
+**Where it stands (28 December 2026):** works, online: a furnished flat and a small cabin. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+
 ## What works
 
 - [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 96 things, 160 uses
