@@ -153,9 +153,15 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       mipLevelCount: levels,
       usage: X.TEXTURE_BINDING | X.COPY_DST | X.RENDER_ATTACHMENT,
     });
+    // older versions of Safari copy no picture into a texture of one channel: it goes through one of four, and is drawn from there
+    const single = form === 'r8unorm',
+      four = list.map((im) =>
+        im && single ? texture({ size, format: 'rgba8unorm', usage: X.TEXTURE_BINDING | X.COPY_DST | X.RENDER_ATTACHMENT }) : null,
+      );
     list.forEach((im, k) => {
-      if (Array.isArray(im)) queue.writeTexture({ texture: t, origin: [0, 0, k] }, plainly(im, size), { bytesPerRow: size[0] * 4 }, size);
-      else if (im) queue.copyExternalImageToTexture({ source: im }, { texture: t, origin: [0, 0, k] }, size);
+      const to = single ? { texture: four[k] } : { texture: t, origin: [0, 0, k] };
+      if (Array.isArray(im)) queue.writeTexture(to, plainly(im, size), { bytesPerRow: size[0] * 4 }, size);
+      else if (im) queue.copyExternalImageToTexture({ source: im }, to, size);
     });
     const p = (halves[form] ||= await device.createRenderPipelineAsync({
       layout: 'auto',
@@ -165,10 +171,10 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     const e = device.createCommandEncoder(),
       flat = (l, k) => t.createView({ dimension: '2d', baseMipLevel: l, mipLevelCount: 1, baseArrayLayer: k, arrayLayerCount: 1 });
     list.forEach((im, k) => {
-      for (let l = 1; im && l < levels; l++) {
+      for (let l = single ? 0 : 1; im && l < levels; l++) {
         const r = e.beginRenderPass({ colorAttachments: [{ view: flat(l, k), loadOp: 'clear', storeOp: 'store' }] });
         const entries = [
-          { binding: 0, resource: flat(l - 1, k) },
+          { binding: 0, resource: l ? flat(l - 1, k) : four[k].createView() },
           { binding: 1, resource: once },
         ];
         r.setPipeline(p);
@@ -178,6 +184,7 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       }
     });
     queue.submit([e.finish()]);
+    for (const f of four) f?.destroy();
     return t.createView({ dimension: '2d-array' });
   };
   const [w, h] = head.sheet;

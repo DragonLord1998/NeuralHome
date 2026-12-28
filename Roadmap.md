@@ -13,15 +13,17 @@ Every change that finishes something also brings this list up to date. "Done" me
 - [x] Feet, hands and backs darken what they touch; a room takes less than half as long to draw as before
 - [x] The pillow is in the hands while it is shaken, and a coat comes off its hook to be looked at
 - [x] Room at the dining table: nobody leans into its edge or sits in the back rest any more, and the ways past the chairs stay open
+- [x] Pictures reach the graphics card in a way that older versions of Safari should take as well (not tried in Safari itself)
 
 ## In progress
 
 - [ ] Sizes of carried things, walls, and how far a seat gives way, so that soft tissue can answer to them (built, being tested)
 - [ ] The sofa gives way under somebody, as the beds and the armchair do (built, being tested)
-- [ ] Pictures reach the graphics card in a way that older versions of Safari take as well (built, not tried in Safari)
 
 ## Next
 
+- [ ] Whoever falls over the television cabinet lies on the plant or pushes it away, not right through it
+- [ ] Small things on a table move when somebody falls onto them
 - [ ] Light that follows an open door or drawer
 - [ ] A window and a curtain that keep out of each other's way
 
