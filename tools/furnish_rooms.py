@@ -652,13 +652,15 @@ def basin(t):
     for x in (-1, 1):
         q += rbox(0.012, 0.20, d - 0.10, 0.001, OAK, (x * (w - 0.10) / 2, 0.485, -0.03), grain="z").flag(inner=True)
     mug = paint(lathe([(0, 0), (0.032, 0), (0.035, 0.095), (0.031, 0.095), (0.029, 0.008), (0, 0.006)], "ceramic", 28), SAGE)
+    brushes = []
     for k, c in enumerate(("#e9e2d3", "#35506b")):
         x = -0.012 + k * 0.024
-        mug += paint(tube([(x, 0.01, 0), (x * 2.2, 0.165, 0.006)], 0.0035, "plastic", 8), c) + paint(
-            rbox(0.011, 0.026, 0.010, 0.002, "matt", (x * 2.3, 0.175, 0.010)), "#ffffff"
+        brushes.append(
+            paint(tube([(x, 0.01, 0), (x * 2.2, 0.165, 0.006)], 0.0035, "plastic", 8), c)
+            + paint(rbox(0.011, 0.026, 0.010, 0.002, "matt", (x * 2.3, 0.175, 0.010)), "#ffffff")
         )
-    s += mug.moved(-0.30, 0.778, -0.12) + soap().moved(0.29, 0.778, -0.10) + bottle(0.16, 0.030, CLAY).moved(0.36, 0.778, -0.13)
-    return {"": s, "tap": lever.moved(0, 0.778, -0.175), "drawer": q}
+    s += (mug + brushes[0]).moved(-0.30, 0.778, -0.12) + soap().moved(0.29, 0.778, -0.10) + bottle(0.16, 0.030, CLAY).moved(0.36, 0.778, -0.13)
+    return {"": s, "tap": lever.moved(0, 0.778, -0.175), "drawer": q, "toothbrush": brushes[1].moved(-0.30, 0.778, -0.12)}
 
 
 def towel_rail(t):

@@ -91,6 +91,7 @@ node --test tests/water.test.mjs             # streams, bath and towel; Python s
 node --test tests/light.test.mjs             # the light on somebody who is there
 node --test tests/seen.test.mjs              # rooms behind walls are not drawn, and nothing that can be seen is left out
 node --test tests/drawing.test.mjs           # nothing is lost by the ways that save time while drawing
+node --test tests/held.test.mjs              # what somebody holds is there once: at its place or in the hand
 node --test tests/load.test.mjs              # a server that is busy, silent or has not got a file
 npm install playwright && npx playwright install chromium
 node tests/page.js                           # uses the flat in a browser

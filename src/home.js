@@ -397,6 +397,7 @@ export class Home {
     const held = this.held.get(g.thing);
     if (g.room === 'props') return !!held && held.open === (g.part === 'open');
     if (held?.open) return false;
+    if (this.held.has(g.part)) return false; // the knife on the board, while somebody cuts with it
     if (this.carried.has(g.thing)) return true;
     if (this.outside) return this.shownModel(g, camera.eye);
     const kind = this.things[g.thing]?.kind;

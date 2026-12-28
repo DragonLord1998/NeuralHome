@@ -289,7 +289,8 @@ def worktop_e(t):
     door = rbox(0.596, 0.59, 0.022, 0.004, "black", (-0.06, 0.405, z + 0.011), c="#232426")
     door += plate(0.44, 0.30, "glass", (-0.06, 0.40, z + 0.0226), up=(0, 0, 1)) + bar(0.44).scaled(1, 1.4, 1.4).moved(-0.06, 0.655, z + 0.022)
     low, high = 0.49, h - 0.13 - 0.49
-    s += board_things(h)
+    things, spoon = board_things(h)
+    s += things
     return {
         "": s,
         "hob": rings,
@@ -297,6 +298,7 @@ def worktop_e(t):
         "drawer_c": drawer(0.60, high, 0.40, fill=spoons).moved(0.54, 0.10 + low, z),
         "drawer_d": drawer(0.60, low, 0.40, fill=pans).moved(0.54, 0.10, z),
         "_hob": hob,
+        "spoon": spoon,
     }
 
 
@@ -317,11 +319,12 @@ def spoons(w, d):
 
 
 def board_things(h):
-    """spoons in a jar and oil beside the hob"""
+    """spoons in a jar and oil beside the hob, and one spoon that can be taken"""
+    one = None
     s = paint(rod(0.055, 0.14, "ceramic", 28, (-0.52, h, -0.20)), CREAM)
     for k in range(5):
         a = k * 1.3
-        s += tube(
+        spoon = tube(
             [
                 (-0.52 + math.sin(a) * 0.015, h + 0.10, -0.20 + math.cos(a) * 0.015),
                 (-0.52 + math.sin(a) * 0.05, h + 0.27, -0.20 + math.cos(a) * 0.04),
@@ -329,11 +332,15 @@ def board_things(h):
             0.005,
             OAK,
             8,
-        )
-        s += S.soft_box(0.040, 0.055, 0.010, OAK, 0.005, 0.02, 0.002, k, seg=1).moved(
+        ) + S.soft_box(0.040, 0.055, 0.010, OAK, 0.005, 0.02, 0.002, k, seg=1).moved(
             -0.52 + math.sin(a) * 0.054, h + 0.285, -0.20 + math.cos(a) * 0.043
         )
-    return s + bottle(0.27, 0.032, "#5f6b2f", cap=INK).moved(-0.68, h, -0.21) + bottle(0.20, 0.028, "#8a3b2e", cap=INK).moved(-0.74, h, -0.15)
+        if k:
+            s += spoon
+        else:
+            one = spoon
+    s += bottle(0.27, 0.032, "#5f6b2f", cap=INK).moved(-0.68, h, -0.21) + bottle(0.20, 0.028, "#8a3b2e", cap=INK).moved(-0.74, h, -0.15)
+    return s, one
 
 
 def cupboards(t):
@@ -457,11 +464,14 @@ def ball(r, colour, m="matt", squash=1.0, at=(0, 0, 0)):
     return paint(lathe([(r * math.sin(q), r * squash - r * squash * math.cos(q)) for q in np.linspace(0, math.pi, 11)], m, 20, at), colour)
 
 
-def fruits(seed, n=7):
+def fruits(seed, n=7, only=None):
+    """only: one of them, or all but one (-1 - k)"""
     rng = np.random.default_rng(seed)
     s = Shape()
     for k in range(n):
         c, r = (("#c8452e", 0.036), ("#d98a2a", 0.037), ("#8ea63d", 0.035), ("#e2b53a", 0.033))[rng.integers(4)]
+        if only is not None and (k == -1 - only if only < 0 else k != only):
+            continue
         a = k * 2.4
         q = 0.012 + 0.055 * math.sqrt(k / n) * 1.3
         s += ball(r, c, "paint", 0.94, (math.sin(a) * q * 1.2, 0.010 + (0.045 if k > n - 4 else 0), math.cos(a) * q * 1.2))
@@ -501,19 +511,20 @@ def fruit(t):
     s = paint(
         lathe([(0, 0.012), (0.05, 0.012), (0.12, 0.055), (0.148, 0.085), (0.152, 0.085), (0.125, 0.045), (0.06, 0.0), (0, 0)], "ceramic", 44), CREAM
     )
-    return {"": s + fruits(2, 9).moved(0, 0.012, 0)}
+    apple = 7  # a red one, on top
+    return {"": s + fruits(2, 9, -1 - apple).moved(0, 0.012, 0), "apple": fruits(2, 9, apple).moved(0, 0.012, 0)}
 
 
 def board(t):
     w, h, d = t["size"]
     s = slab(w, d, 0.020, 0.03, "walnut", (0, 0, 0), 6, 0.004)
-    s += paint(tube([(0.06, 0.034, 0.06), (0.12, 0.034, 0.02)], 0.008, "black", 8), INK) + paint(
+    knife = paint(tube([(0.06, 0.034, 0.06), (0.12, 0.034, 0.02)], 0.008, "black", 8), INK) + paint(
         rbox(0.17, 0.001, 0.035, 0.0004, "steel", (-0.03, 0.034, 0.09)).turned("y", 0.59, (-0.03, 0.034, 0.09)), "#d0d3d6"
     )
     s += paint(rod(0.024, 0.10, "paint", 18).turned("z", math.pi / 2).moved(-0.02, 0.044, -0.045), "#c8452e")
     for k in range(4):
         s += ball(0.016, "#5f8049", "matt", 0.6, (-0.12 + k * 0.016, 0.02, -0.01 + (k % 2) * 0.03))
-    return {"": s}
+    return {"": s, "knife": knife}
 
 
 def pot(t):
