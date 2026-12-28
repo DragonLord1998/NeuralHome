@@ -1,4 +1,5 @@
 // The graphics side of a home: its pictures, its points and its light on the card, and the order they are drawn in.
+import { LIMBS } from './hug.js';
 import { BALLS, CELLS, DROPS, LAMPS, LOWEST, LOWS, PANES, PART, SMALLER, SOLES, TAPS, homeShader } from './shaders.js';
 
 const SHADOW = 1024; // width of the shadow picture
@@ -216,7 +217,7 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       fragment: { module: lowest, entryPoint: 'lowest', targets: [{ format: 'r32float' }] },
     }),
     lowGroups = solesViews.map((resource) => device.createBindGroup({ layout: lowPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource }] }));
-  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2 + 4 + CELLS ** 3 / 8)),
+  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2 + 4 + CELLS ** 3 / 8 + 2 + LIMBS.length * 2)),
     whole = new Uint32Array(U.buffer), // the same, for whole numbers
     uniform = buffer(U.byteLength, B.UNIFORM),
     places = buffer(Math.max(1, head.groups.length) * PART * 4, B.STORAGE);
@@ -317,7 +318,8 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       put(...s.near);
       whole.set(s.cells, at);
       at += s.cells.length;
-      put(...s.touch, ...s.table);
+      put(...s.touch, ...s.table, ...s.hug);
+      all(s.limbs, LIMBS.length * 8);
       for (const b of s.covers) blanket(b);
       queue.writeBuffer(uniform, 0, U);
       queue.writeBuffer(places, 0, s.parts, 0, head.groups.length * PART);

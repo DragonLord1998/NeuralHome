@@ -96,6 +96,7 @@ node --test tests/walls.test.mjs             # the front of the house is closed,
 node --test tests/drawing.test.mjs           # nothing is lost by the ways that save time while drawing
 node --test tests/held.test.mjs              # what somebody holds is there once: at its place or in the hand
 node --test tests/touch.test.mjs             # what a body can touch: walls, soft seats and what is in the hands
+node --test tests/hug.test.mjs               # a cushion gives way to the arms round it
 node --test tests/load.test.mjs              # a server that is busy, silent or has not got a file
 npm install playwright && npx playwright install chromium
 node tests/page.js                           # uses the flat in a browser

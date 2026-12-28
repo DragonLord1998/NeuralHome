@@ -275,6 +275,27 @@ const check = (name, ok, more = '') => {
         out.open.push(T.differ(shut, T.picture()));
         home.carry(name, null);
       }
+      // a cushion gives way to an arm that lies before it, and an arm far away leaves it as it is
+      const Z = [-ahead[0], 0, -ahead[2]].map((v) => v / Math.hypot(ahead[0], ahead[2])),
+        X = [Z[2], 0, -Z[0]],
+        far = (x, z) => front.map((v, i) => v + X[i] * x + Z[i] * z),
+        there = home.places,
+        arm = (z) => home.person({ hips: [0, -9, 0], neck: [0, -8.5, 0], forearm_l: far(-0.12, z), hand_l: far(0.12, z) });
+      home.carry(
+        'cushion_a',
+        [0, 1, 2].flatMap((i) => [X[i], i === 1 ? 1 : 0, Z[i], front[i] - (i === 1 ? 0.2 : 0)]),
+      );
+      for (let i = 0; i < 20; i++) demo.draw(0.1);
+      out.gives = [0.07, 0.3].map((z) => {
+        arm(z);
+        const pressed = T.picture();
+        home.hug = () => ((home.hugs = null), home.frame.hug);
+        const plain = T.picture();
+        delete home.hug;
+        return T.differ(pressed, plain);
+      });
+      home.carry('cushion_a', null);
+      home.person(there);
       T.picture();
       return out;
     });
@@ -364,6 +385,7 @@ const check = (name, ok, more = '') => {
       used.open.length === 3 && used.open.every((v) => v > 0.02),
       used.open.map((v) => v.toFixed(2)).join(' '),
     );
+    check('a cushion gives way to an arm', used.gives[0] > 0.05 && used.gives[1] < 0.001, used.gives.map((v) => v.toFixed(3)).join(' '));
 
     // ---- by mouse, finger and keys ----
     const point = (from, to) =>

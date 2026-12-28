@@ -3,6 +3,7 @@
 import { BedBlanket } from './bed.js';
 import { Cushions, surfaces } from './cushion.js';
 import { createDrawing } from './draw.js';
+import { formOf, limbsOf } from './hug.js';
 import { loader } from './load.js';
 import { add, cameraOf, clamp, dist, dot, inBox, level, norm, sub, turned } from './math.js';
 import { near, personOf, tableOverLegs } from './person.js';
@@ -14,6 +15,7 @@ import { Ways } from './ways.js';
 
 const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
   SOFT = ['bed', 'sofa', 'armchair'], // give way under somebody
+  HUGGED = ['cushion', 'pillow'], // and these in somebody's arms
   WINGED = ['window', 'curtain'], // both sides go together
   ONE_SWITCH = ['lamp', 'tv', 'switch', 'fan'], // touched anywhere, their switch is meant
   FAST = { switch: 16, tap: 9 }, // how quickly parts go to where they belong; everything else like something with weight
@@ -86,6 +88,7 @@ export class Home {
     this.carried = new Map(); // name: matrix, of everything that is not in its place,
     this.held = new Map(); // and what of it is in somebody's hands: { matrix, open }
     this.yields = new Map(); // name: 1 when it is soft, once somebody has asked
+    this.forms = new Map(); // name: the form of a cushion, once somebody has held it
     this.lit = new Map(); // the light on it: { six, much, room }
     this.lies = null; // the use for which somebody lies down or lies,
     this.settled = false; // and whether they lie already
@@ -144,6 +147,8 @@ export class Home {
         near: [0, 0, 0, 0, 0, 0, 0, 0],
         touch: NOWHERE,
         table: NOWHERE,
+        hug: [0, 0, 0, 0, 0, 0, 1, 0],
+        limbs: limbsOf(null),
         sky: [1, 1, 1],
         wall: [0.2, 0.18, 0.16],
         covers: [],
@@ -323,6 +328,7 @@ export class Home {
     this.frame.balls.fill(0);
     this.someone?.balls.slice(0, BALLS).forEach((b, k) => this.frame.balls.set(b, k * 4));
     this.frame.near = near(this.someone?.balls.slice(0, BALLS) || [], this.frame.cells);
+    limbsOf(places, this.frame.limbs);
   }
 
   // What hair, or anything else that is loose, can come to lie on: rows of x, y, z of the middle, width, height, depth, turn. Boxes of furniture
@@ -650,6 +656,35 @@ export class Home {
     }
   }
 
+  // The cushion in somebody's arms, for the shader (hug.js): its middle and how thick it is, which way its front looks, and how far it is held: it
+  // gives way gradually when it is taken, and has its form again soon after it was put down. There is only one at a time
+  hug() {
+    const [name, lit] = [...this.lit].find(([name]) => HUGGED.includes(this.things[name]?.kind)) || [];
+    this.hugs = name;
+    if (!name) return this.frame.hug;
+    if (!this.forms.has(name)) this.forms.set(name, formOf(this.pointsOf(name)));
+    const { middle, front, half } = this.forms.get(name),
+      m = this.place(this.groups.find((g) => g.thing === name)),
+      along = (v) => [0, 4, 8].map((i) => dot(m.slice(i, i + 3), v));
+    return [...along(middle).map((v, i) => v + m[4 * i + 3]), half, ...along(front), lit.much];
+  }
+
+  // the points of a thing where it stands in the plan: x, y, z, the way out of it, and how soft it is there, 0 to 1
+  pointsOf(name) {
+    const { pos, nrm, col, tri } = this.data,
+      out = [];
+    for (const g of this.groups.filter((g) => g.thing === name && g.room !== 'props'))
+      for (const i of new Set(tri.subarray(g.first, g.first + g.count))) {
+        const k = 4 * (g.base + i);
+        out.push([
+          ...[0, 1, 2].map((a) => ((pos[k + a] / 65535) * 2 - 1) * this.head.spread),
+          ...[0, 1, 2].map((a) => nrm[k + a] / 127),
+          col[k + 3] / 250,
+        ]);
+      }
+    return out;
+  }
+
   // the eye opens a little in dark rooms and closes a little on the balcony
   get exposure() {
     return (0.95 - 0.15 * this.day) * this.pupil;
@@ -698,6 +733,7 @@ export class Home {
     this.wet(F, dt);
     this.lie(F, dt, camera.eye);
     this.lightHeld(dt);
+    F.hug = this.hug();
     for (const g of this.groups) this.put(g, F, camera);
     F.order = this.nearFirst(camera.eye);
     this.shadows(encoder, frame, F, dt);
@@ -774,7 +810,7 @@ export class Home {
     F.parts.set(
       [
         glow,
-        this.rooms[g.room]?.outdoor ? -1 : SOFT.includes(kind) ? 1 : 0,
+        g.thing === this.hugs ? 2 : this.rooms[g.room]?.outdoor ? -1 : SOFT.includes(kind) ? 1 : 0,
         this.shut(room),
         four.some((l) => F.lamps[l * 4 + 1] > 0) ? four.reduce((all, l, i) => all + l * 16 ** i, 0) : -1,
       ],

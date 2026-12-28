@@ -1,5 +1,7 @@
 // How a home is drawn. Its light was worked out beforehand (tools/bake.py): daylight and every lamp on its own, so that lamps can be switched
 // and day can become evening. home.js decides what is shown and how doors, drawers, lamps and curtains stand.
+import { HUGGED, LIMBS } from './hug.js';
+
 export const LAMPS = 12,
   BALLS = 16,
   PANES = 8,
@@ -52,8 +54,9 @@ struct Home {
   cells: array<vec4u, ${CELLS ** 3 / 8}>,        // for every cell the balls that reach it, a bit for each
   touch: vec4f,                       // the picture of whoever is there from below: its middle (x, z), the height it begins at; w: so far from the middle they reach
   table: vec4f,                       // the same for what of them is above a table, while their legs are under it
+  hug: vec4f, front: vec4f, limbs: array<vec4f, ${LIMBS.length * 2}>,   // a cushion in somebody's arms, see hug.js
 }
-// x: glow, softness (below 0: outdoors), daylight let in, its four lamps; y: where its light comes from, window
+// x: glow, whether it is soft (below 0: outdoors, 1: a seat, 2: a cushion in somebody's arms), daylight let in, its four lamps; y: where its light comes from, window
 // six: the light of the place where it is held now, from +x, -x, +y, -y, +z, -z; w of the first: how much of that it has instead of its own
 struct Part { a: vec4f, b: vec4f, c: vec4f, x: vec4f, y: vec4f, six: array<vec4f, 6> }
 struct Stuff { tint: vec3f, rough: f32, size: f32, metal: f32, bump: f32, sheen: f32, layer: f32, big: f32, kind: f32, rise: f32 }
@@ -105,6 +108,7 @@ fn dent(p: vec3f) -> f32 {
   }
   return clamp(most, 0.0, 0.16);
 }
+${HUGGED}
 struct Point { p: vec3f, n: vec3f, clip: vec4f }
 fn placed(k: u32, pos: vec4u, normal: vec4f, colour: vec4f) -> Point {
   let q = parts[k];
@@ -116,7 +120,12 @@ fn placed(k: u32, pos: vec4u, normal: vec4f, colour: vec4f) -> Point {
     p += n * w;
   }
   let soft = colour.a * q.x.y;
-  if (soft > 0.0) {
+  if (q.x.y > 1.5) {
+    let front = H.front.xyz; let thick = colour.a * 1.02; let far = hugged(p, thick);   // 250 of 255 is all of it
+    let one = normalize(cross(front, vec3f(0.31, 0.95, 0.05))); let two = cross(front, one);
+    n = normalize(n - dot(n, front) * 100.0 * ((hugged(p + one * 0.01, thick) - far) * one + (hugged(p + two * 0.01, thick) - far) * two));
+    p += front * far;
+  } else if (soft > 0.0) {
     let h = dent(p);
     if (h > 0.0005) {
       n = normalize(n + vec3f(dent(p + vec3f(0.02, 0, 0)) - h, 0.0, dent(p + vec3f(0, 0, 0.02)) - h) * 50.0 * soft * max(n.y, 0.0));
@@ -297,7 +306,7 @@ fn look(i: Out) -> Look {
     lamp = lit(textureSampleLevel(sheetLamp, once, i.day.xy, 0.0), q.x.w);
   }
   let to = normalize(q.y.xyz - i.at);
-  let dark = under(i.at, n, 0.05, 1.0);
+  let dark = under(i.at, n, 0.05, select(1.0, 0.0, q.x.y > 1.5));     // the shadow under hands is for tables: a fold under an arm would be black
   var light = day * H.sky.rgb * q.x.z + lamp;
   if (q.six[0].w > 0.0) {
     let a = sides(n); let s = n * n;
