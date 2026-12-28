@@ -139,7 +139,7 @@ def meshes(scene, light):
     nrm[:, 3] = np.where(flat[o], 127, 0)
     col = np.zeros((len(o), 4), np.uint8)
     col[:, :3] = np.round(np.clip(c[o], 0, 1) * 255)
-    col[:, 3] = np.minimum((flag[o] >> 4) * 25, 255)
+    col[:, 3] = flag[o] >> 4
     arrays = dict(
         pos=pos,
         nrm=nrm,

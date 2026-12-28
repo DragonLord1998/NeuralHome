@@ -14,7 +14,7 @@ Every change that finishes something also brings this list up to date. "Done" me
 - [x] The pillow is in the hands while it is shaken, and a coat comes off its hook to be looked at
 - [x] Room at the dining table: nobody leans into its edge or sits in the back rest any more, and the ways past the chairs stay open
 - [x] Pictures reach the graphics card in a way that older versions of Safari should take as well (not tried in Safari itself)
-- [x] Sizes of carried things, walls, and how far a seat gives way can be read by whatever touches them
+- [x] Sizes of carried things and whether they are soft, walls, and how far a seat gives way can be read by whatever touches them
 
 ## In progress
 

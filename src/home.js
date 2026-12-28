@@ -13,7 +13,7 @@ import { Water } from './water.js';
 import { Ways } from './ways.js';
 
 const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
-  SOFT = ['bed', 'sofa', 'armchair', 'cushion'], // give way under somebody
+  SOFT = ['bed', 'sofa', 'armchair'], // give way under somebody
   WINGED = ['window', 'curtain'], // both sides go together
   ONE_SWITCH = ['lamp', 'tv', 'switch', 'fan'], // touched anywhere, their switch is meant
   FAST = { switch: 16, tap: 9 }, // how quickly parts go to where they belong; everything else like something with weight
@@ -85,6 +85,7 @@ export class Home {
     this.listeners = {};
     this.carried = new Map(); // name: matrix, of everything that is not in its place,
     this.held = new Map(); // and what of it is in somebody's hands: { matrix, open }
+    this.yields = new Map(); // name: 1 when it is soft, once somebody has asked
     this.lit = new Map(); // the light on it: { six, much, room }
     this.lies = null; // the use for which somebody lies down or lies,
     this.settled = false; // and whether they lie already
@@ -373,14 +374,36 @@ export class Home {
     ]);
   }
 
-  // What is in somebody's hands: { name, matrix, box }. matrix as carry() got it; box: x, y, z of its middle, width, height and depth in its own
-  // frame, which the matrix leads out of
+  // What is in somebody's hands: { name, matrix, box, soft }. matrix as carry() got it; box: x, y, z of its middle, width, height and depth in its
+  // own frame, which the matrix leads out of; soft: 1 for a cushion or cloth, which gives way itself, 0 for what is hard
   get inHands() {
-    return [...this.held].map(([name, { matrix, open }]) => ({ name, matrix: [...matrix], box: this.boxOf(name, open) }));
+    return [...this.held].map(([name, { matrix, open }]) => ({
+      name,
+      matrix: [...matrix],
+      box: this.boxOf(name, open),
+      soft: this.softOf(name, open),
+    }));
+  }
+
+  // how a thing looks in the hand, if it has a form of its own for that
+  propsOf(name, open) {
+    return this.groups.filter((g) => g.room === 'props' && g.thing === name && (g.part === 'open') === open);
+  }
+
+  // The points of a thing say themselves whether they are soft (`soft` in tools), so that nobody has to keep a list of soft things
+  softOf(name, open) {
+    const key = name + (open ? '.open' : '');
+    if (!this.yields.has(key)) {
+      const { col, tri } = this.data,
+        own = this.propsOf(name, open),
+        soft = (g) => tri.subarray(g.first, g.first + g.count).some((i) => col[4 * (g.base + i) + 3] > 0);
+      this.yields.set(key, (own.length ? own : this.groups.filter((g) => g.thing === name)).some(soft) ? 1 : 0);
+    }
+    return this.yields.get(key);
   }
 
   boxOf(name, open) {
-    const own = this.groups.filter((g) => g.room === 'props' && g.thing === name && (g.part === 'open') === open),
+    const own = this.propsOf(name, open),
       t = this.things[name];
     if (!own.length) return t ? [0, t.size[1] / 2, 0, ...t.size] : null;
     const lo = [0, 1, 2].map((a) => Math.min(...own.map((g) => g.lo[a]))),

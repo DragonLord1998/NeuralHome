@@ -60,7 +60,7 @@ Raw deflate. Unpacked: the length of the header (uint32), the header as JSON, th
 | `pos` | 4 x uint16 | place, 0 to 65535 from -`spread` to `spread` metres; the fourth: material (lowest byte) |
 | `nrm` | 4 x int8 | normal; the fourth is 127 on flat pieces that have a picture of their light |
 | `uv` | 2 x int16 | metres on the surface, -32767 to 32767 from -`wide` to `wide` |
-| `col` | 4 x uint8 | colour (sRGB); the fourth: how far it gives way when somebody sits on it |
+| `col` | 4 x uint8 | colour (sRGB); the fourth: how soft it is there, 0 to 250: how far a seat gives way under somebody, and what is above 0 of a cushion or of cloth counts as soft in the hand |
 | `day` | uint32 | daylight, three times 10 bits; on flat pieces the place in the light picture, two times 16 bits |
 | `lamp` | 4 x uint8 | light of the four lamps that matter in this room |
 | `tri` | 3 x uint16 per triangle | numbers of points, counted from the first point of the part |

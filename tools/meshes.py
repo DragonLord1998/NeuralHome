@@ -129,8 +129,8 @@ def main(to):
             out["f"].append(p["f"] + at)
             out["m"].append(np.full(n, NAMES.index(p["m"])))
             out["g"].append(np.full(n, g))
-            soft = int(round(p.get("soft", 0) * 10))
-            out["flag"].append(np.full(n, bool(p.get("inner")) | bool(p.get("two")) << 1 | bool(p.get("top")) << 2 | soft << 4))
+            soft = np.round(np.broadcast_to(p.get("soft", 0.0), n) * 250).astype(int)  # 0 hard .. 250
+            out["flag"].append(bool(p.get("inner")) | bool(p.get("two")) << 1 | bool(p.get("top")) << 2 | soft << 4)
             out["flat"].append(np.full(n, float(p.get("flat") or 0)))
             at += n
     a = {k: np.concatenate(q) for k, q in out.items()}

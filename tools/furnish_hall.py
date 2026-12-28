@@ -443,7 +443,7 @@ def blanket(t):
     arm = [(-0.0515, 0.166, -0.11, 0.197, 0.472, 0.93, 0.055, 0), (0.497, 0.113, -0.03, 0.9, 0.226, 0.72, 0.04, 0)]
     at = lambda a, b: np.stack([a * 0.84 - 0.121 + 0.03 * b, 0 * a + 0.43, b * 0.50 + 0.04 * a], 1)
     s = drape(0.84, 0.50, "waffle", arm, at, nu=54, runs=700, seed=5, thick=0.012, fold=0.012)
-    return {"ruffle": paint(s, "#c98a63")}
+    return {"ruffle": paint(s, "#c98a63").flag(soft=1.0)}
 
 
 def ceiling_fan(t):
@@ -574,7 +574,7 @@ def coats(t):
 
 
 def dark_coat(t):
-    return {"": coat(0.38, 0.68, "#39464e", 2)}
+    return {"": coat(0.38, 0.68, "#39464e", 2).flag(soft=1.0)}
 
 
 def coat(w, h, colour, seed):

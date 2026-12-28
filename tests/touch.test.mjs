@@ -94,3 +94,20 @@ test('what is in the hands comes with its size', () => {
     );
   }
 });
+
+test('cushions and cloth say in the hands that they are soft, everything else that it is hard', () => {
+  const at = [1, 0, 0, 2, 0, 1, 0, 1, 0, 0, 1, 3],
+    SOFT = /^(cushion|pillow|blanket|towel|coat|cloth|shirt)(_|$)/;
+  for (const file of ['flat', 'cabin']) {
+    const home = open(file),
+      held = [...home.carriable, ...home.plan.things.filter((t) => t.small).map((t) => t.id)];
+    for (const name of held)
+      for (const used of [false, true]) {
+        home.carry(name, at, used);
+        const [{ soft }] = home.inHands;
+        assert.equal(soft, SOFT.test(name) ? 1 : 0, `${name} in the ${file}`);
+        home.carry(name, null);
+      }
+    assert.ok(held.filter((name) => SOFT.test(name)).length >= 3, `${file}: ${held}`);
+  }
+});

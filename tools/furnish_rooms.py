@@ -1,5 +1,6 @@
 """Bedroom, study, bathroom, plants and lamps: {part: Shape} in the thing's own frame, "" is what does not move.
-`soft` pieces give way under somebody: mattress, pillows, cushions. The duvets are cloth and made on the page."""
+`soft` pieces give way: mattress and pillows under somebody, cushions in their arms, and everything of cloth when it is carried. The duvets
+are made on the page."""
 
 import math
 
@@ -21,7 +22,7 @@ def pillow(w, d, seed, colour, m="linen"):
 
 def upright(seed, colour):
     """a cushion that leans on the head of the bed; its middle is above the origin"""
-    return pillow(0.60, 0.40, seed, colour).turned("x", 1.02).moved(0, 0.205, 0).flag(soft=0.6)
+    return pillow(0.60, 0.40, seed, colour).turned("x", 1.02).moved(0, 0.205, 0)
 
 
 def bed_cushion(t):
@@ -62,7 +63,7 @@ def bed(t):
     for k, (x, c) in enumerate(rows):
         soft += pillow(0.66 if double else 0.62, 0.44, 3 + k, c).turned("x", 0.16).moved(x, top + 0.075, -d / 2 + 0.34).flag(soft=0.6)
         if double and not k:  # the other one can be taken
-            soft += upright(9, "#d8b99a").moved(x * 1.02, top, -d / 2 + 0.245)
+            soft += upright(9, "#d8b99a").flag(soft=0.6).moved(x * 1.02, top, -d / 2 + 0.245)
     return {"": s, "soft": soft}
 
 
@@ -686,7 +687,7 @@ def towel(t):
     z = 0.07 + np.where(abs(b) < 0.06, b / 0.06 * 0.012, np.sign(b) * (0.012 + 0.004 * np.sin(a * 40 + b * 3)))
     v = np.stack([a * (1 + 0.03 * np.sin(b * 5)), y, z], 1)
     f = S.grid(12, 40)[:, ::-1]  # its light is worked out for the side that one sees
-    return {"": S.piece(v, S.smooth(v, f), np.stack([a, b * 0.55], 1), f, "terry", c=CREAM, two=True).moved(0, 0.52, -0.05)}
+    return {"": S.piece(v, S.smooth(v, f), np.stack([a, b * 0.55], 1), f, "terry", c=CREAM, two=True, soft=1.0).moved(0, 0.52, -0.05)}
 
 
 def towel_open():
@@ -702,7 +703,7 @@ def towel_open():
     y = y - 3.6 * z**2 * top + 0.003 * np.sin(z * 70 + s * 9)
     x = x * (1 + (1 - top) * 0.05 * np.sin(z * 55 + s * 7))
     v, f = np.stack([x, y, z], 1), S.grid(n, k)[:, ::-1]
-    return S.piece(v, S.smooth(v, f), np.stack([s, z], 1), f, "terry", c=CREAM, two=True)
+    return S.piece(v, S.smooth(v, f), np.stack([s, z], 1), f, "terry", c=CREAM, two=True, soft=1.0)
 
 
 def washer(t):
@@ -830,7 +831,7 @@ def props():
     a, b = v.ravel(), f.ravel()
     q = np.stack([a, b, 0.004 * np.sin(a * 60) * np.cos(b * 47) + 0.006], 1)
     g = S.grid(14, 14)
-    p["cloth"] = S.piece(q, S.smooth(q, g), np.stack([a, b], 1), g, "waffle", c="#d9a441", two=True)
+    p["cloth"] = S.piece(q, S.smooth(q, g), np.stack([a, b], 1), g, "waffle", c="#d9a441", two=True, soft=1.0)
     p["spoon"] = tube([(0, 0.10, 0.02), (0, -0.16, 0.03)], 0.006, OAK, 10) + soft_box(0.045, 0.065, 0.009, OAK, 0.004, 0.02, 0.001, 1, seg=1).moved(
         0, -0.185, 0.03
     )
@@ -855,7 +856,7 @@ def props():
         tube([(0, 0.028, 0.035), (0.004, 0.042, 0.035)], 0.0014, "matt", 5), "#5a4030"
     )
     p["box"] = rbox(0.30, 0.24, 0.30, 0.004, "paper", (0, 0, 0.15), c="#c4a57c")
-    p["shirt"] = soft_box(0.30, 0.05, 0.24, "linen", 0.015, 0.03, 0.006, 5).flag(c="#87977f")
+    p["shirt"] = soft_box(0.30, 0.05, 0.24, "linen", 0.015, 0.03, 0.006, 5).flag(c="#87977f", soft=1.0)
     p["towel.open"] = towel_open()
     for name in ("book_hall", "book_bed"):
         p[name + ".open"] = open_book(0.135, 0.20, BOUND[name])

@@ -300,7 +300,8 @@ def noise(p, seed=0, octaves=3):
 
 
 def cushion(w, h, t, m, seed=0, n=18, pinch=0.35, piping=None):
-    """a sewn cushion standing upright, its middle at the origin: two sides that meet in a seam, thin corners, soft creases"""
+    """a sewn cushion standing upright, its middle at the origin: two sides that meet in a seam, thin corners, soft creases. It is as soft at a
+    place as it is thick there, and hard at the seam"""
     a = np.sin(np.linspace(-1, 1, n) * math.pi / 2)
     x, y = np.meshgrid(a, a)
     x, y = x.ravel(), y.ravel()
@@ -316,7 +317,7 @@ def cushion(w, h, t, m, seed=0, n=18, pinch=0.35, piping=None):
         z = s * (t / 2 * full * (1 + s * 0.1 * noise(np.stack([px, py], 1) * 3, seed + 5, 1)) + (crease + spokes) * edge * full)
         v = np.stack([px, py, z], 1)
         f = grid(n, n) if s > 0 else grid(n, n)[:, ::-1]
-        out += piece(v, smooth(v, f), np.stack([px * s, py], 1), f, m)
+        out += piece(v, smooth(v, f), np.stack([px * s, py], 1), f, m, soft=full)
     if piping:
         i = np.concatenate([np.arange(n - 1), (n - 1) + n * np.arange(n - 1), n * n - 1 - np.arange(n - 1), n * (n - 1) - n * np.arange(n - 1)])
         out += tube(np.stack([px[i], py[i], 0 * i], 1), 0.004, piping, 6, closed=True)
