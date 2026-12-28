@@ -577,6 +577,44 @@ const check = (name, ok, more = '') => {
     });
     check('the cabin', cabin.room === 'cabin' && cabin.open && cabin.way && cabin.light, JSON.stringify(cabin));
     await shoot('cabin');
+
+    // ---- a server that refuses some of the pictures: the home opens all the same, in the same tones ----
+    const tones = () =>
+        page.evaluate(() => {
+          demo.hold(true);
+          demo.draw(0.1);
+          Object.assign(demo.camera, { tilt: -1.1, route: [] }); // mostly floor
+          demo.draw(0);
+          const c = Object.assign(document.createElement('canvas'), { width: 80, height: 50 }).getContext('2d');
+          c.drawImage(document.getElementById('view'), 0, 0, 80, 50);
+          return [...c.getImageData(0, 0, 80, 50).data];
+        }),
+      load = async () => {
+        await page.reload();
+        await page.waitForFunction(() => window.demo || document.querySelector('.wrong'), null, { timeout: 60000 });
+        return tones();
+      };
+    const whole = await load(),
+      noted = wrong.length,
+      refused = { 'floor.webp': [503], 'oak_rise.webp': [404], 'wall.webp': [503, 200] },
+      asked = {};
+    await page.route('**/surface/*', (route) => {
+      const name = new URL(route.request().url()).pathname.split('/').pop(),
+        status = refused[name]?.[Math.min((asked[name] = (asked[name] || 0) + 1), refused[name].length) - 1] || 200;
+      return status === 200 ? route.continue() : route.fulfill({ status, body: 'busy' });
+    });
+    const without = await load(),
+      said = wrong.splice(noted).filter((t) => t.includes('A plain surface')),
+      mean = (a, k) => a.reduce((s, v, i) => s + (i % 4 === k ? v : 0), 0) / 4000,
+      apart = Math.max(...[0, 1, 2].map((k) => Math.abs(mean(whole, k) - mean(without, k)))),
+      plain = whole.filter((v, i) => Math.abs(v - without[i]) > 6).length;
+    await shoot('cabin_plain');
+    await page.unroute('**/surface/*');
+    check(
+      'a home opens without some of its pictures, in the same tones, and says so',
+      said.length === 2 && asked['floor.webp'] === 4 && asked['oak_rise.webp'] === 1 && asked['wall.webp'] === 2 && plain > 200 && apart < 5,
+      `${said.join(' ')} asked ${asked['floor.webp']} ${asked['oak_rise.webp']} ${asked['wall.webp']} times; ${plain} points differ, the mean colours by ${apart.toFixed(1)} of 255`,
+    );
     check('no errors and no warnings', !wrong.length, [...new Set(wrong)].slice(0, 6).join('\n'));
   } catch (e) {
     check('the test runs to its end', false, `${e.message}\n${wrong.slice(0, 6).join('\n')}`);

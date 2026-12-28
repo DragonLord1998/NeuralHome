@@ -13,6 +13,7 @@ import zlib
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 import layout as L
 from materials import M
@@ -187,6 +188,18 @@ def surfaces(used, folder):
     return table, layers
 
 
+def tone(file):
+    """the colour a picture has on the whole, 0 to 255: for a page that cannot get it"""
+    p = np.asarray(Image.open(file).convert("RGB")) / 255.0
+    light = np.where(p <= 0.04045, p / 12.92, ((p + 0.055) / 1.055) ** 2.4).mean((0, 1))
+    return [int(round(255 * v)) for v in np.where(light <= 0.0031308, light * 12.92, 1.055 * light ** (1 / 2.4) - 0.055)]
+
+
+def tones(head, folder):
+    files = [e["file"] for v in head["layers"].values() for e in v] + [f for v in head["pictures"].values() for f in v]
+    return {f: tone(folder / "surface" / f) for f in files}
+
+
 def main():
     scene, light, to = sys.argv[1], sys.argv[2], Path(sys.argv[3] if len(sys.argv) > 3 else Path(__file__).parents[1] / "home")
     head, arrays = meshes(scene, light)
@@ -194,6 +207,7 @@ def main():
     names = [str(s) for s in d["materials"]]
     head["materials"], head["layers"] = surfaces({names[k] for k in np.unique(d["m"])} | {"linen"}, to)
     head["pictures"] = dict(views=["view_day.webp", "view_evening.webp"], shows=["tv_lake.webp", "tv_reef.webp"])
+    head["tones"] = tones(head, to)
     where, body = [], io.BytesIO()
     for k, a in arrays.items():
         a = np.ascontiguousarray(a)

@@ -3,6 +3,7 @@
 import { BedBlanket } from './bed.js';
 import { Cushions, surfaces } from './cushion.js';
 import { createDrawing } from './draw.js';
+import { loader } from './load.js';
 import { add, cameraOf, clamp, dist, dot, level, norm, sub, turned } from './math.js';
 import { personOf } from './person.js';
 import { nearest } from './pick.js';
@@ -24,19 +25,15 @@ export async function createHome(device, options = {}) {
     { depth = 'depth24plus', samples = 4, progress = () => {} } = options;
   let done = 0,
     all = 2;
-  const get = async (file) => {
-    const r = await fetch(new URL(file, new URL(base, document.baseURI)));
-    if (!r.ok) throw Error(`${file} could not be loaded (${r.status})`);
-    return r;
-  };
+  const get = loader(new URL(base, document.baseURI));
   const counted = async (p) => {
     const v = await p;
     progress(++done, all);
     return v;
   };
-  const plan = await counted(get(name + '.json').then((r) => r.json()));
+  const plan = await counted(get(name + '.json', (r) => r.json()));
   const raw = new Uint8Array(
-    await counted(get(plan.mesh).then((r) => new Response(r.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())),
+    await counted(get(plan.mesh, (r) => new Response(r.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())),
   );
   const long = new DataView(raw.buffer).getUint32(0, true),
     head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + long))),
@@ -44,8 +41,15 @@ export async function createHome(device, options = {}) {
     data = {};
   for (const [k, type, at, n] of head.arrays) data[k] = new types[type](raw.buffer, 4 + long + at, n);
 
-  const picture = async (file) =>
-    file && createImageBitmap(await (await get('surface/' + file)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  // the plan and the mesh are needed; a home can be lived in without one of its pictures. Then there is only its tone, and without a relief none
+  const picture = async (file) => {
+    try {
+      return await createImageBitmap(await get('surface/' + file), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    } catch (e) {
+      console.warn(`${e.message}. A plain surface is shown instead.`);
+      return head.tones?.[file] || null;
+    }
+  };
   const { big, small } = head.layers,
     lists = {
       big: big.map((l) => l.file),
@@ -59,7 +63,7 @@ export async function createHome(device, options = {}) {
     await Promise.all(Object.entries(lists).map(async ([k, l]) => [k, await Promise.all(l.map((f) => (f ? counted(picture(f)) : null)))])),
   );
   const drawing = await createDrawing(device, { format, depth, samples }, { head, data, pictures });
-  for (const im of Object.values(pictures).flat()) im?.close();
+  for (const im of Object.values(pictures).flat()) im?.close?.();
   return new Home(plan, head, data, drawing);
 }
 

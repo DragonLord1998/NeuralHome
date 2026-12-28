@@ -73,3 +73,4 @@ The header:
 - `probe`: `n` (places along x, y, z), `at` (the first), `step`.
 - `materials`: `name`, `kind` (0 plain, 1 glass, 2 mirror, 3 television, 4 screen, 5 lamp shade, 6 bulb, 7 hot plate, 8 water, 9 view, 10 thin cloth and leaves), `size` (metres per repeat of the picture, 0 if it is shown once), `tint`, `rough`, `metal`, `bump`, `sheen`, `big` and `layer` (which picture of `layers`).
 - `pictures`: `views` (what lies outside, day and evening), `shows` (what is on television).
+- `tones`: the colour of every one of these pictures on the whole, for a page that cannot get it.

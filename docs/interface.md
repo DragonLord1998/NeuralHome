@@ -26,6 +26,8 @@ pass.end();
 | `plan` | which home: `<plan>.json` | `flat` |
 | `progress` | `(done, all) => {}` while it loads | |
 
+At most eight files are asked for at once. When a server is busy (429, 5xx) or does not answer, a file is asked for three more times within six seconds. A home needs its `.json` and `.bin`; without one of them `createHome` fails. For a picture that cannot be had a plain surface of the same tone is shown, and the console says so.
+
 ## A picture
 
 `frame = { dt, view, casters, light }`

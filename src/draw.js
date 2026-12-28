@@ -118,7 +118,8 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     once = device.createSampler(smooth),
     nearer = device.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' });
   const halves = {};
-  // pictures of one size on top of each other, each with its smaller copies
+  // pictures of one size on top of each other, each with its smaller copies; [red, green, blue] stands for a picture that could not be had
+  const plainly = ([r, g, b], [w, h]) => new Uint8Array(new Uint32Array(w * h).fill(r | (g << 8) | (b << 16) | (255 << 24)).buffer);
   const stack = async (list, size, form) => {
     const levels = 1 + Math.floor(Math.log2(Math.max(...size)));
     const t = texture({
@@ -128,7 +129,8 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       usage: X.TEXTURE_BINDING | X.COPY_DST | X.RENDER_ATTACHMENT,
     });
     list.forEach((im, k) => {
-      if (im) queue.copyExternalImageToTexture({ source: im }, { texture: t, origin: [0, 0, k] }, size);
+      if (Array.isArray(im)) queue.writeTexture({ texture: t, origin: [0, 0, k] }, plainly(im, size), { bytesPerRow: size[0] * 4 }, size);
+      else if (im) queue.copyExternalImageToTexture({ source: im }, { texture: t, origin: [0, 0, k] }, size);
     });
     const p = (halves[form] ||= await device.createRenderPipelineAsync({
       layout: 'auto',
@@ -160,7 +162,7 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     return t.createView();
   };
   const colour = 'rgba8unorm-srgb',
-    first = (list, size) => (list[0] ? [list[0].width, list[0].height] : size);
+    first = (list, size) => list.filter((im) => im?.width).map((im) => [im.width, im.height])[0] || size;
   const table = new Float32Array(head.materials.length * 12);
   head.materials.forEach((m, k) => {
     const layer = m.layer < 0 ? null : head.layers[m.big ? 'big' : 'small'][m.layer];
