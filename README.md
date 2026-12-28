@@ -23,7 +23,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 - [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 96 things, 160 uses
 - [x] Lamps, doors, windows, curtains, drawers, cupboards, oven, fridge, television and taps that work, and water that flows and fills the bath
 - [x] Beds, sofas, blankets and cushions that give way; a blanket opens for whoever lies down and covers them, and a cushion comes under the head
-- [x] An eye that goes round somebody, stays in the rooms, sees what they do, and looks down at whoever lies on the floor
+- [x] An eye that goes round somebody, stays in the rooms, sees what they do, and looks down at whoever lies on the floor; it steps back when a panel covers half of a phone
 - [x] Boxes to bump into for whatever is heavy or stands on the floor, the trunks of the small trees too; leaves, curtains and cushions give way
 - [x] Every thing says how it is used: where one stands and sits, which movement belongs to it, what moves meanwhile
 - [x] A simple file format and the tools for your own rooms, with a small second home as an example

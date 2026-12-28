@@ -10,6 +10,7 @@ const HIGH = 0.38, // tangent of half the angle that the picture is high
   FIGURE = 1.75, // metres: somebody of this height is seen whole at the start
   FILLS = 0.7, // and this much of the picture is filled
   NEAREST = 0.55, // metres
+  FREE = 0.76, // so much of the height of the picture somebody needs who stands there
   EDGE = 0.06, // metres it keeps away from furniture
   THICK = { plant: 0.6, curtain: 1, lamp: 1 }, // how much of their width hides what is behind
   LEAVE = 6.5, // further away than this one is outside
@@ -330,6 +331,12 @@ export class Eye {
     return this.tilted({ eye: add(at, out, far), ahead, right, above: cross(right, ahead), high, aspect: this.aspect }, [aside, -up]);
   }
 
+  // How many times as far away it stands because a sheet covers the lower part of the picture, so that whoever is there fits into the rest from head to
+  // foot. A bar covers only a little: for that it stays where it is
+  wider() {
+    return this.upTo > 0.2 ? FREE / Math.max(0.3, 0.83 - this.upTo) : 1;
+  }
+
   // The same eye, looking a little to the side and upwards: by so many halves of the picture
   tilted(v, [x, y]) {
     const ahead = Eye.ray(v, x, y),
@@ -536,7 +543,7 @@ export class Eye {
       this.pitch += (this.best.pitch - this.pitch) * soft(1.8);
       if (Math.abs(this.best.yaw - this.yaw) + Math.abs(this.best.pitch - this.pitch) < 0.01) this.best = null;
     }
-    this.now += (Math.min(this.far, this.near) - this.now) * soft(this.byHand || this.alone < 1 ? 9 : this.low ? 7 : 2.5); // a fall is over in a second
+    this.now += (Math.min(this.far * this.wider(), this.near) - this.now) * soft(this.byHand || this.alone < 1 ? 9 : this.low ? 7 : 2.5); // a fall is over in a second
     this.aside += (this.asideTo - this.aside) * soft(7);
     this.up += (this.upTo - this.up) * soft(7);
     const free = (this.low ? this.above(high) : this.reach(this.away(this), this.now, 0.05, this.at, this.room)) || NEAREST;

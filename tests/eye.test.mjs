@@ -356,6 +356,28 @@ for (const [turning, how] of [
     assert.ok(turning || longest < 4, `${longest.toFixed(1)} s in another room`);
   });
 
+test('a sheet over the lower half of a phone leaves the whole figure above it', () => {
+  const home = open(),
+    eye = new Eye(home, PHONE),
+    [x, z] = home.plan.start,
+    on = (h, dx = 0) => [x + dx, h, z];
+  home.places = { head: on(1.6), chest: on(1.3), hips: on(0.95), foot_l: on(0.05, 0.12), foot_r: on(0.05, -0.12), shin_l: on(0.45, 0.1), shin_r: on(0.45, -0.1) };
+  const high = (covered) => {
+    eye.upTo = covered;
+    for (let t = 0; t < 4; t += MOMENT) eye.step(MOMENT);
+    const v = eye.view(PHONE);
+    return [seen(v, home.places.head)[1], Math.min(...['foot_l', 'foot_r'].map((n) => seen(v, home.places[n])[1])), eye.back];
+  };
+  const [, , near] = high(0.16);
+  for (const covered of [0.35, 0.43]) {
+    const [head, feet, far] = high(covered),
+      sheet = 2 * covered - 0.8; // where it ends
+    assert.ok(head < 0.95 && feet > sheet, `head ${head.toFixed(2)}, feet ${feet.toFixed(2)}, the sheet ends at ${sheet.toFixed(2)}`);
+    assert.ok(far > near, `${far.toFixed(2)} m instead of ${near.toFixed(2)}`);
+  }
+  assert.ok(Math.abs(high(0.16)[2] - near) < 0.05, 'and it comes back again');
+});
+
 // falls.py wrote down where the body is in twenty falls. The eye plays along from any side, as a visitor may stand anywhere
 for (const [aspect, covered, hand, how] of [
   [1180 / 820, 0.07, false, 'in a wide picture'],

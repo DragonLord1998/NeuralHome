@@ -122,7 +122,7 @@ home.prepare(encoder, { dt, view: matrix });
 | `eye.turn(dx, dy)` | the visitor turns it, in radians. It stays like that until they are hidden or begin something new |
 | `eye.closer(k)` | k times as close. From further than 6.5 m the home is seen from outside, like a model; `home.outside` is set for that |
 | `eye.leave(on)` | outside or in again; `eye.left = (on) => {}` hears of it |
-| `eye.asideTo`, `eye.upTo` | the part of the picture that something of the page covers, at the side and from below: 0.27 for a sheet over the lower quarter. The eye turns until whoever is there stands in the middle of the rest |
+| `eye.asideTo`, `eye.upTo` | the part of the picture that something of the page covers, at the side and from below: 0.27 for a sheet over the lower quarter. The eye turns until whoever is there stands in the middle of the rest, and where there is room behind it, it goes back until they fit into it from head to foot |
 | `eye.view(aspect)` | `{ matrix, eye, ahead, right, above, high }`: the matrix for `home.prepare`, where it is, and its axes. `Eye.ray(view, x, y)` is the way into the picture at a point, x and y from -1 to 1, for `home.pick` |
 | `eye.enter(home)` | into another home |
 

@@ -18,6 +18,7 @@ Every change that finishes something also brings this list up to date. "Done" me
 - [x] Pictures reach the graphics card in a way that older versions of Safari should take as well (not tried in Safari itself)
 - [x] Sizes of carried things and whether they are soft, walls, and how far a seat gives way can be read by whatever touches them
 - [x] A picture that stands for the flat on other pages (`docs/cover.webp`)
+- [x] On a phone the eye steps back when a panel covers the lower half, so that whoever is there is seen from head to foot above it
 
 ## In progress
 
