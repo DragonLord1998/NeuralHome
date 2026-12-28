@@ -1,9 +1,21 @@
 // The graphics side of a home: its pictures, its points and its light on the card, and the order they are drawn in.
-import { BALLS, DROPS, LAMPS, LOWEST, LOWS, PANES, PART, SMALLER, SOLES, TAPS, homeShader } from './shaders.js';
+import { BALLS, CELLS, DROPS, LAMPS, LOWEST, LOWS, PANES, PART, SMALLER, SOLES, TAPS, homeShader } from './shaders.js';
 
 const SHADOW = 1024; // width of the shadow picture
 const BIG = 1024,
   SMALL = 512; // width of the surfaces
+
+// Puts the triangles of ordinary things in front of the special ones (glass, screens, lamps, mirrors ...) within every group, and tells how
+// many indices the ordinary ones are
+export function sorted({ groups, materials }, { tri, pos }) {
+  return groups.map(([, , , base, from, count]) => {
+    const kinds = [[], []];
+    for (let i = from; i < from + count; i += 3)
+      kinds[materials[pos[(base + tri[i]) * 4 + 3] & 255].kind ? 1 : 0].push(tri[i], tri[i + 1], tri[i + 2]);
+    tri.set(kinds.flat(), from);
+    return kinds[0].length;
+  });
+}
 
 export async function createDrawing(device, { format, depth, samples }, { head, data, pictures }) {
   const queue = device.queue,
@@ -98,16 +110,23 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     },
   ];
   const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
-  const pipe = (vs, fs, buffers, write, clear, lay = plain) =>
+  const pipe = (vs, fs, buffers, write, clear, lay = plain, constants = {}) =>
     device.createRenderPipelineAsync({
       layout: lay,
       vertex: { module, entryPoint: vs, buffers },
-      fragment: { module, entryPoint: fs, targets: [{ format, ...(clear ? { blend: { color: over, alpha: over } } : {}) }] },
+      fragment: {
+        module,
+        entryPoint: fs,
+        targets: [{ format, writeMask: fs === 'nothing' ? 0 : GPUColorWrite.ALL, ...(clear ? { blend: { color: over, alpha: over } } : {}) }],
+        constants,
+      },
       primitive: { topology: 'triangle-list' },
       multisample: { count: samples },
       depthStencil: { format: depth, depthWriteEnabled: write, depthCompare: 'less-equal' },
     });
-  const [solid, clear, sky, stream, drop, pool, quilt] = await Promise.all([
+  const [before, ordinary, solid, clear, sky, stream, drop, pool, quilt] = await Promise.all([
+    pipe('bare', 'nothing', [points[0], points[1], null, points[3]], true),
+    pipe('thing', 'solid', points, true, false, plain, { special: 0 }),
     pipe('thing', 'solid', points, true),
     pipe('thing', 'clearly', points, false, true),
     pipe('wide', 'outside', [], false),
@@ -171,7 +190,10 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
   const table = new Float32Array(head.materials.length * 12);
   head.materials.forEach((m, k) => {
     const layer = m.layer < 0 ? null : head.layers[m.big ? 'big' : 'small'][m.layer];
-    table.set([...m.tint, m.rough, m.size, m.metal, m.bump, m.sheen, m.layer, m.big, m.kind, layer && layer.rise ? 1 : 0], k * 12);
+    table.set(
+      [...m.tint.map((v) => v ** 2.2), m.rough, m.size, m.metal, m.bump, m.sheen, m.layer, m.big, m.kind, layer && layer.rise ? 1 : 0],
+      k * 12,
+    );
   });
   // two pictures of whoever is there: from the light, and from below
   const [shadowView, solesView] = [SHADOW, SOLES].map((size) =>
@@ -184,7 +206,8 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       fragment: { module: lowest, entryPoint: 'lowest', targets: [{ format: 'r32float' }] },
     }),
     lowGroup = device.createBindGroup({ layout: lowPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: solesView }] });
-  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2 + 1)),
+  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2 + 3 + CELLS ** 3 / 8)),
+    whole = new Uint32Array(U.buffer), // the same, for whole numbers
     uniform = buffer(U.byteLength, B.UNIFORM),
     places = buffer(Math.max(1, head.groups.length) * PART * 4, B.STORAGE);
   const resources = [
@@ -208,14 +231,15 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
   ];
   const group = device.createBindGroup({ layout, entries: resources.map((resource, binding) => ({ binding, resource })) });
   const vertex = ['pos', 'nrm', 'uv', 'col', 'day', 'lamp'].map((k) => filled(data[k], B.VERTEX)),
+    ordinaries = sorted(head, data),
     index = filled(data.tri, B.INDEX);
 
   // ---- blankets: their points when they have moved, and the light they lie in ----
   const covers = new Map(),
-    dyeing = new Float32Array(28);
+    dyeing = new Float32Array(36);
   const blanket = (c) => {
     if (!covers.has(c)) {
-      const light = buffer(112, B.UNIFORM);
+      const light = buffer(dyeing.byteLength, B.UNIFORM);
       covers.set(c, {
         light,
         points: buffer(c.points.byteLength, B.VERTEX),
@@ -226,20 +250,23 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     }
     const o = covers.get(c);
     if (c.dirty) queue.writeBuffer(o.points, 0, c.mesh());
-    dyeing.set([...c.light.flatMap((v) => [...v, 0]), ...c.tint, c.covers ? 1 : 0]);
+    dyeing.set([...c.light.flatMap((v) => [...v, 0]), ...c.tint, c.covers ? 1 : 0, ...(c.covers ? c.hands : [0, 0, 0, 1, 0, 0, 0, 1])]);
     queue.writeBuffer(o.light, 0, dyeing);
   };
 
   let state = null;
-  // the solid parts (0) or the clear ones (1) of everything that is shown
-  const each = (r, tail) => {
+  const ready = (r) => {
     r.setBindGroup(0, group);
     vertex.forEach((b, i) => r.setVertexBuffer(i, b));
     r.setIndexBuffer(index, 'uint16');
-    head.groups.forEach((g, k) => {
-      const n = g[5 + tail];
-      if (n && state.show[k]) r.drawIndexed(n, 1, g[4] + (tail ? g[5] : 0), g[3], k);
-    });
+  };
+  // some of the triangles of everything in a list; part(k): the first one of a thing, and how many
+  const each = (r, pipeline, list, part) => {
+    r.setPipeline(pipeline);
+    for (const k of list) {
+      const [from, n] = part(k);
+      if (n) r.drawIndexed(n, 1, head.groups[k][4] + from, head.groups[k][3], k);
+    }
   };
 
   return {
@@ -268,6 +295,9 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       all(s.bulbs, LAMPS * 4);
       all(s.balls, BALLS * 4);
       all(s.panes, PANES * 8);
+      put(...s.near);
+      whole.set(s.cells, at);
+      at += s.cells.length;
       put(...s.touch);
       for (const b of s.covers) blanket(b);
       queue.writeBuffer(uniform, 0, U);
@@ -291,8 +321,12 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     },
 
     solid(r) {
-      r.setPipeline(solid);
-      each(r, 0);
+      const { order } = state,
+        solids = (k) => head.groups[k][5];
+      ready(r);
+      each(r, before, order, (k) => [0, solids(k)]);
+      each(r, ordinary, order, (k) => [0, ordinaries[k]]);
+      each(r, solid, order, (k) => [ordinaries[k], solids(k) - ordinaries[k]]);
       for (const c of state.covers) {
         const o = covers.get(c);
         r.setPipeline(quilt);
@@ -306,8 +340,8 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     },
 
     clear(r) {
-      r.setPipeline(clear);
-      each(r, 1);
+      ready(r);
+      each(r, clear, [...state.order].reverse(), (k) => head.groups[k].slice(5, 7)); // from far to near
       if (state.bath[2] > state.high[0] - 0.02) {
         r.setPipeline(pool);
         r.draw(32 * 14 * 6);

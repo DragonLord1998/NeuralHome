@@ -81,6 +81,38 @@ const check = (name, ok, more = '') => {
       await shoot(room);
     }
 
+    // ---- what is not drawn because a wall hides it is not missed ----
+    const hidden = await page.evaluate((views) => {
+      const { home } = demo,
+        doors = home.plan.openings.filter((o) => o.kind === 'door').map((o) => o.id),
+        count = () => home.frame.show.reduce((s, v) => s + v, 0),
+        out = { drawn: 0, all: 0, worst: 0, where: '' };
+      for (const open of [0, 1]) {
+        for (const d of doors) home.set(d, 'leaf', open, { now: true });
+        for (const [room, [x, z]] of Object.entries(views)) {
+          for (let k = 0; k < 6; k++) {
+            T.look(x, z, k * 1.05, -0.1);
+            const a = T.picture();
+            out.drawn += count();
+            home.seen.part = () => [-1, 1, -1, 1];
+            const b = T.picture();
+            out.all += count();
+            delete home.seen.part;
+            let n = 0;
+            for (let i = 0; i < a.length; i++) n += Math.abs(a[i] - b[i]) > 24;
+            if (n > out.worst) [out.worst, out.where] = [n, `${room} ${k} ${open}`];
+          }
+        }
+      }
+      for (const d of doors) home.set(d, 'leaf', 0, { now: true });
+      return out;
+    }, views);
+    check(
+      'what a wall hides is not drawn, and not missed',
+      hidden.worst < 12 && hidden.drawn < 0.7 * hidden.all,
+      `${hidden.drawn} instead of ${hidden.all} parts; at most ${hidden.worst} points differ ${hidden.where}`,
+    );
+
     // ---- using things by the function: state, news, and something changes in the picture ----
     const uses = [
       ['fridge', 'door', [1.2, -2.9]],

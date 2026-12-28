@@ -9,14 +9,21 @@ export const LAMPS = 12,
   DROPS = SPRAY + 160, // and those that splash up under a tap
   SOLES = 512, // width of the picture from below that shows where somebody touches the floor
   REACH = 1, // so many metres of it on every side of them
+  CELLS = 8, // the room round somebody is divided into so many cells along each side, each of which knows what is near it
   LOWS = 8; // so many of its points are one of the small picture beside it: how low somebody gets near there
 // where the dark beside a foot is looked for: places round a point, most of them close by, and 1 / height in metres that still counts there
 const HIGH = 0.14,
+  SEAM = 0.018, // metres above the ground at which the darkest part, right where they touch it, is gone
   NEAR = Array.from({ length: 16 }, (_, i) => {
     const r = 0.09 * ((i + 0.5) / 16) ** 1.3,
       a = i * 2.39996;
     return [((r * SOLES) / 2 / REACH) * Math.cos(a), ((r * SOLES) / 2 / REACH) * Math.sin(a), 1 / (0.068 + 0.8 * r)];
   });
+
+const round = Array.from({ length: 12 }, (_, i) => {
+  const r = 0.011 * Math.sqrt((i + 0.5) / 12);
+  return `vec2f(${(r * Math.cos(i * 2.39996)).toFixed(6)}, ${(r * Math.sin(i * 2.39996)).toFixed(6)})`;
+}).join(', ');
 
 // spread: metres to both sides that a place can lie; wide: the same for places on a surface; day, lamp: the brightest light; gamma: does the
 // picture want its colours ready for the screen; quilt: number of the material blankets are made of
@@ -41,6 +48,8 @@ struct Home {
   bulbs: array<vec4f, ${LAMPS}>,      // where they are
   balls: array<vec4f, ${BALLS}>,      // whoever is there, roughly: middle and radius
   panes: array<vec4f, ${PANES * 2}>,  // the windows: middle and half the height, then half the width as a way along the wall
+  low: vec4f, cell: vec4f,            // the box round somebody within which their balls keep light off: its corner, and 1 / size of its cells
+  cells: array<vec4u, ${CELLS ** 3 / 8}>,        // for every cell the balls that reach it, a bit for each
   touch: vec4f,                       // the picture of whoever is there from below: its middle (x, z), the height it begins at; w: so far from the middle they reach
 }
 // x: glow, softness (below 0: outdoors), daylight let in, its four lamps; y: where its light comes from, window
@@ -65,21 +74,22 @@ struct Stuff { tint: vec3f, rough: f32, size: f32, metal: f32, bump: f32, sheen:
 @group(0) @binding(15) var soles: texture_depth_2d;
 @group(0) @binding(16) var lows: texture_2d<f32>;
 
+// Most of what one sees is a wall, a floor or furniture. What only glass, screens, lamps, mirrors and the like need is left out for them, which
+// makes every point of the picture cheaper: draw.js makes two versions of the drawing, and says which things are special
+override special: bool = true;
+
 struct Out {
-  @builtin(position) clip: vec4f,
+  @invariant @builtin(position) clip: vec4f,
   @location(0) at: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f,
   @location(2) uv: vec2f, @location(3) @interpolate(perspective, centroid) colour: vec4f,
   @location(4) @interpolate(perspective, centroid) day: vec3f, @location(5) @interpolate(perspective, centroid) lamp: vec3f,
   @location(6) @interpolate(flat) what: u32, @location(7) @interpolate(flat) part: u32,
 }
 
-// the four lamps that matter in a room are four digits of one number
-fn lampOf(four: f32, k: u32) -> u32 {
-  var n = u32(four + 0.5);
-  for (var i = 0u; i < k; i++) { n /= ${LAMPS}u; }
-  return n % ${LAMPS}u;
-}
+// the four lamps that matter in a room are four digits of one number, each of four bits
+fn lampOf(four: f32, k: u32) -> u32 { return (u32(four + 0.5) >> (4u * k)) & 15u; }
 fn lit(l: vec4f, four: f32) -> vec3f {
+  if (four < 0.0) { return vec3f(0.0); }                                  // all of them are off, as mostly by day
   let q = l * l * ${lamp.toFixed(3)};
   return q.x * H.lamps[lampOf(four, 0u)].rgb + q.y * H.lamps[lampOf(four, 1u)].rgb + q.z * H.lamps[lampOf(four, 2u)].rgb + q.w * H.lamps[lampOf(four, 3u)].rgb;
 }
@@ -94,14 +104,13 @@ fn dent(p: vec3f) -> f32 {
   }
   return clamp(most, 0.0, 0.16);
 }
-@vertex fn thing(@builtin(instance_index) k: u32, @location(0) pos: vec4u, @location(1) normal: vec4f, @location(2) uv: vec2f,
-                 @location(3) colour: vec4f, @location(4) day: u32, @location(5) lamp: vec4f) -> Out {
+struct Point { p: vec3f, n: vec3f, clip: vec4f }
+fn placed(k: u32, pos: vec4u, normal: vec4f, colour: vec4f) -> Point {
   let q = parts[k];
   let own = vec4f((vec3f(pos.xyz) / 65535.0 * 2.0 - 1.0) * ${spread.toFixed(3)}, 1.0);
   var p = vec3f(dot(q.a, own), dot(q.b, own), dot(q.c, own));
   var n = vec3f(dot(q.a.xyz, normal.xyz), dot(q.b.xyz, normal.xyz), dot(q.c.xyz, normal.xyz));
-  let what = pos.w & 255u;
-  if (stuff[what].kind == 10.0 && q.x.x > 0.0) {                          // curtains and leaves move in the draught
+  if (q.x.x > 0.0 && stuff[pos.w & 255u].kind == 10.0) {                  // curtains and leaves move in the draught
     let w = q.x.x * 0.06 * sin(p.x * 3.0 + p.z * 2.0 + H.right.w * 2.1) * clamp(2.4 - p.y, 0.0, 1.6);
     p += n * w;
   }
@@ -113,69 +122,106 @@ fn dent(p: vec3f) -> f32 {
       p.y -= h * soft;
     }
   }
-  var o: Out;
-  o.clip = H.view * vec4f(p, 1.0);
-  o.at = p; o.n = n; o.uv = uv * ${wide.toFixed(3)}; o.colour = colour;
-  o.what = what | ((pos.w >> 8u) << 8u); o.part = k;
-  if (normal.w > 0.5) {                                                   // walls and floors have a picture of their light
-    o.day = vec3f(unpack2x16unorm(day), 0.0); o.what |= 0x80000000u;
+  var clip = H.view * vec4f(p, 1.0);
+  if (normal.w > 0.5) {
     let behind = dot(normal.xyz, H.eye.xyz - p) < 0.0;                     // a wall seen from behind is not there,
     let front = q.x.y < 0.0 && H.ahead.w > 0.5 && abs(normal.y) < 0.5;     // nor the front of the house while one looks at the home as a model
-    if (behind || front) { o.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+    if (behind || front) { clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  }
+  return Point(p, n, clip);
+}
+@vertex fn thing(@builtin(instance_index) k: u32, @location(0) pos: vec4u, @location(1) normal: vec4f, @location(2) uv: vec2f,
+                 @location(3) colour: vec4f, @location(4) day: u32, @location(5) lamp: vec4f) -> Out {
+  let point = placed(k, pos, normal, colour);
+  var o: Out;
+  o.clip = point.clip;
+  o.at = point.p; o.n = point.n; o.uv = uv * ${wide.toFixed(3)}; o.colour = colour;
+  o.what = pos.w; o.part = k;
+  if (normal.w > 0.5) {                                                   // walls and floors have a picture of their light
+    o.day = vec3f(unpack2x16unorm(day), 0.0); o.what |= 0x80000000u;
   } else {
     let d = vec3f(f32(day & 1023u), f32((day >> 10u) & 1023u), f32((day >> 20u) & 1023u)) / 1023.0;
     o.day = d * d * ${day.toFixed(3)};
-    o.lamp = lit(lamp, q.x.w);
+    o.lamp = lit(lamp, parts[k].x.w);
   }
   return o;
 }
+// only how far away everything is, drawn first: then no colour is worked out for what is hidden
+@vertex fn bare(@builtin(instance_index) k: u32, @location(0) pos: vec4u, @location(1) normal: vec4f, @location(3) colour: vec4f)
+  -> @invariant @builtin(position) vec4f { return placed(k, pos, normal, colour).clip; }
+@fragment fn nothing() -> @location(0) vec4f { return vec4f(0.0); }
 
+fn five(x: f32) -> f32 { let y = x * x; return y * y * x; }                // to the power of five
 fn tone(x: vec3f) -> vec3f {
   let c = x * H.eye.w;
   return pow(clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14), vec3f(0.0), vec3f(1.0)), vec3f(${gamma ? '1.0 / 2.2' : '1.0'}));
 }
+// twelve places in a circle, for the soft edge of a shadow
+const ROUND = array<vec2f, 12>(${round});
 // The dark where a foot, a hand or a back touches what is under it: strongest right beside them, gone after a hand's breadth, and gone when
 // they are lifted by ${HIGH * 100} cm. The picture from below knows how high the lowest point of somebody is over every place, and the small one how low
 // it gets near a place, so that most of the floor needs a single look. deep: so far they may sink in; what is lower than that lies under this
 // surface, not on it
 const NEAR = array<vec3f, ${NEAR.length}>(${NEAR.map((v) => `vec3f(${v.map((x) => x.toFixed(4)).join(', ')})`).join(', ')});
+// how nearly somebody meets the ground at a place of the picture from below, 0 to 1, evenly between its four nearest points
+fn meets(at: vec2f, up: f32, deep: f32) -> f32 {
+  let c = floor(at - 0.5); let f = at - 0.5 - c; var k = vec4f(0.0);
+  for (var i = 0; i < 4; i++) {
+    let gap = up + ${(2 * REACH).toFixed(1)} * textureLoad(soles, vec2i(c) + vec2i(i & 1, i >> 1), 0);
+    if (gap > -deep) { k[i] = clamp(1.0 - gap * ${(1 / SEAM).toFixed(1)}, 0.0, 1.0); }
+  }
+  return mix(mix(k.x, k.y, f.x), mix(k.z, k.w, f.x), f.y);
+}
 fn touching(p: vec3f, deep: f32) -> f32 {
   let to = vec2f(p.x - H.touch.x, H.touch.y - p.z);
-  if (max(abs(to.x), abs(to.y)) > H.touch.w) { return 1.0; }
   let at = (to + ${REACH.toFixed(1)}) * ${(SOLES / 2 / REACH).toFixed(1)}; let up = H.touch.z - p.y;
   if (up + ${(2 * REACH).toFixed(1)} * textureLoad(lows, vec2i(at / ${LOWS.toFixed(1)}), 0).r > ${HIGH}) { return 1.0; }
-  var dark = 0.0;
+  var dark = 0.0; var least = 1.0;
   for (var i = 0; i < ${NEAR.length}; i++) {
     let gap = up + ${(2 * REACH).toFixed(1)} * textureLoad(soles, vec2i(at + NEAR[i].xy), 0);
-    if (gap > -deep) { let k = clamp(1.0 - gap * NEAR[i].z, 0.0, 1.0); dark += k * k; }
+    if (gap > -deep) { let k = clamp(1.0 - gap * NEAR[i].z, 0.0, 1.0); dark += k * k; if (i < 6) { least = min(least, gap); } }
   }
-  return max(0.25, 1.0 - ${(1.2 / NEAR.length).toFixed(4)} * dark);
+  dark = max(0.25, 1.0 - ${(1.2 / NEAR.length).toFixed(4)} * dark);
+  if (least > ${SEAM}) { return dark; }
+  // right where they touch there is a narrow seam that hardly any light reaches
+  let a = vec2f(2.3, 0.8); let b = vec2f(-0.8, 2.3);
+  let seam = meets(at + a, up, deep) + meets(at + b, up, deep) + meets(at - a, up, deep) + meets(at - b, up, deep);
+  return dark * (1.0 - 0.85 * smoothstep(0.05, 0.65, seam * 0.25));
 }
 // the shadow of whoever is there, and the dark where they touch something
-fn under(p: vec3f, n: vec3f, deep: f32) -> f32 {
+fn under(p: vec3f, n: vec3f, deep: f32, on: f32) -> f32 {
   var full = 1.0;
-  if (H.sun.w > 0.0) {
+  let towards = clamp(dot(n, H.sun.xyz) * 2.0, 0.0, 1.0);
+  if (H.sun.w > 0.0 && towards > 0.0) {
     let q = H.shadow * vec4f(p + n * 0.006, 1.0);
     let c = vec3f(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5, q.z - 0.0014);
     if (all(c > vec3f(0.01)) && all(c < vec3f(0.99))) {
       var sum = 0.0;
-      for (var i = 0; i < 12; i++) {
-        let a = f32(i) * 2.39996; let r = sqrt((f32(i) + 0.5) / 12.0) * 0.011;
-        sum += textureSampleCompareLevel(shade, nearer, c.xy + r * vec2f(cos(a), sin(a)), c.z);
+      for (var i = 11; i >= 0; i--) {
+        sum += textureSampleCompareLevel(shade, nearer, c.xy + ROUND[i], c.z);
+        if (i == 7 && (sum == 0.0 || sum == 5.0)) { sum *= 2.4; break; }  // the outer five agree: no edge is near
       }
-      full = 1.0 - H.sun.w * (1.0 - sum / 12.0) * clamp(dot(n, H.sun.xyz) * 2.0, 0.0, 1.0);
+      full = 1.0 - H.sun.w * (1.0 - sum / 12.0) * towards;
     }
   }
   var close = 1.0;
-  for (var k = 0u; k < ${BALLS}u; k++) {
-    let b = H.balls[k];
-    if (b.w <= 0.0) { continue; }
+  let at = (p - H.low.xyz) * H.cell.xyz;
+  var bits = 0u;
+  if (all(at > vec3f(0.0)) && all(at < vec3f(${CELLS.toFixed(1)}))) {
+    let a = vec3u(at); let k = a.x + ${CELLS}u * (a.y + ${CELLS}u * a.z);
+    bits = (H.cells[k >> 3u][(k >> 1u) & 3u] >> (16u * (k & 1u))) & 0xffffu;
+  }
+  // feet and hands touch things further out than their balls reach
+  let touched = n.y > 0.5 && max(abs(p.x - H.touch.x), abs(p.z - H.touch.y)) < H.touch.w;
+  if (bits == 0u && !touched) { return full; }                            // most of a room is out of reach of whoever is there
+  while (bits != 0u) {
+    let b = H.balls[countTrailingZeros(bits)]; bits &= bits - 1u;
     let v = b.xyz - p; let d2 = dot(v, v);
     if (d2 > b.w * b.w * 14.0) { continue; }
     let d = sqrt(d2);
     close *= 1.0 - 0.75 * clamp(dot(n, v) / d * 0.6 + 0.4, 0.0, 1.0) * max(min(b.w * b.w / d2, 1.0) - 0.0714, 0.0) * 1.077;
   }
-  if (n.y > 0.5) { full *= touching(p, deep); }
+  if (touched) { full *= mix(1.0, touching(p, deep), on); }
   return full * mix(1.0, close, 0.8);
 }
 // what lies outside: a picture for the day and one for the evening
@@ -201,10 +247,13 @@ fn mirrored(p: vec3f, r: vec3f, rough: f32, near: vec3f, q: Part) -> vec3f {
       if (on > 0.001) { c += on * mix(H.sky.rgb * 1.9, view(r) * 1.4, clamp(1.0 - rough * 5.0, 0.0, 1.0)); }
     }
   }
+  if (q.x.w < 0.0) { return c; }                                          // no lamp is on
   for (var i = 0u; i < 4u; i++) {
-    let l = lampOf(q.x.w, i); let v = H.bulbs[l].xyz - p; let far = length(v);
-    let off = acos(clamp(dot(v / far, r), -1.0, 1.0)); let wide = 0.10 / far + rough * rough * 0.8;
-    c += H.lamps[l].rgb * exp(-off * off / (wide * wide)) * 0.012 / (wide * wide + 0.002) / (far * far + 0.6);
+    let l = lampOf(q.x.w, i);
+    if (H.lamps[l].g <= 0.0) { continue; }
+    let v = H.bulbs[l].xyz - p; let far = length(v);
+    let off2 = max(2.0 - 2.0 * dot(v / far, r), 0.0); let wide = 0.10 / far + rough * rough * 0.8;   // the angle between them, squared
+    c += H.lamps[l].rgb * exp(-off2 / (wide * wide)) * 0.012 / (wide * wide + 0.002) / (far * far + 0.6);
   }
   return c;
 }
@@ -228,7 +277,7 @@ fn look(i: Out) -> Look {
   let uv = i.uv / step; let dx = dpdx(uv); let dy = dpdy(uv);
   let px = dpdx(i.at); let py = dpdy(i.at);
   var base = i.colour.rgb * i.colour.rgb * (i.colour.rgb * 0.305 + 0.682) + i.colour.rgb * 0.0125;
-  base *= pow(m.tint, vec3f(2.2));
+  base *= m.tint;
   if (m.layer >= 0.0) { base *= picture(m, uv, dx, dy); }
   var bent = n;
   if (m.rise > 0.5 && length(px) < 0.006) {
@@ -247,7 +296,7 @@ fn look(i: Out) -> Look {
     lamp = lit(textureSampleLevel(sheetLamp, once, i.day.xy, 0.0), q.x.w);
   }
   let to = normalize(q.y.xyz - i.at);
-  let dark = under(i.at, n, 0.05);
+  let dark = under(i.at, n, 0.05, 1.0);
   var light = day * H.sky.rgb * q.x.z + lamp;
   if (q.six[0].w > 0.0) {
     let a = sides(n); let s = n * n;
@@ -256,42 +305,44 @@ fn look(i: Out) -> Look {
   light *= dark;
   light *= clamp(1.0 + 1.3 * (dot(bent, to) - dot(n, to)), 0.35, 1.7);
   let nv = clamp(dot(bent, v), 0.02, 1.0);
-  let kind = u32(m.kind + 0.5);
+  let kind = select(0u, u32(m.kind + 0.5), special);
   var o = Look(vec3f(0.0), 1.0);
-  if (kind == 1u) {                                                       // glass
-    let f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
-    o.colour = mirrored(i.at, reflect(-v, n), 0.03, light, q) * f * 1.4 + base * light * 0.03;
-    o.clear = 0.05 + f;
-    return o;
+  if (special) {
+    if (kind == 1u) {                                                       // glass
+      let f = 0.04 + 0.96 * five(1.0 - nv);
+      o.colour = mirrored(i.at, reflect(-v, n), 0.03, light, q) * f * 1.4 + base * light * 0.03;
+      o.clear = 0.05 + f;
+      return o;
+    }
+    if (kind == 3u || kind == 4u) {                                         // screens
+      let shine = mirrored(i.at, reflect(-v, n), 0.12, light, q) * (0.04 + 0.6 * five(1.0 - nv));
+      if (q.x.x > 0.0) {
+        let a = textureSampleLevel(shows, once, i.uv, 0, 0.0).rgb; let b = textureSampleLevel(shows, once, i.uv, 1, 0.0).rgb;
+        let glow = select(mix(a, b, clamp(q.x.x - 1.0, 0.0, 1.0)) * 1.5, vec3f(0.80, 0.86, 0.95), kind == 4u);
+        o.colour = glow * min(q.x.x, 1.0) + shine;
+      } else { o.colour = vec3f(0.006) + shine; }
+      return o;
+    }
+    if (kind == 5u || kind == 6u) {                                         // shades and bulbs glow while their lamp is on
+      let l = H.lamps[u32(max(q.x.x - 1.0, 0.0) + 0.5)].rgb * select(0.0, 1.0, q.x.x > 0.5);
+      let through = select(1.1, 5.0, kind == 6u);
+      o.colour = base * light + base * l * through * (0.65 + 0.35 * nv);
+      return o;
+    }
+    if (kind == 8u) {                                                       // the water of the toilet turns while it is flushed
+      let c = i.at.xz; let t = H.right.w; let go = q.x.x;
+      let w = vec2f(sin(c.x * 60.0 + t * 1.3) + go * 4.0 * sin(c.y * 90.0 + t * 26.0), cos(c.y * 55.0 - t * 1.1) + go * 4.0 * cos(c.x * 90.0 - t * 24.0)) * 0.03;
+      let m2 = normalize(n + vec3f(w.x, 0.0, w.y)); let f2 = 0.03 + 0.97 * five(1.0 - clamp(dot(m2, v), 0.0, 1.0));
+      o.colour = mirrored(i.at, reflect(-v, m2), 0.02, light, q) * f2 + light * vec3f(0.5, 0.62, 0.64) * (0.12 + 0.4 * go * abs(w.x) * 8.0);
+      o.clear = 0.22 + f2 + 0.3 * go;
+      return o;
+    }
+    if (kind == 7u) { o.colour = base * light + vec3f(1.9, 0.16, 0.03) * q.x.x; return o; }     // a hot plate
   }
-  if (kind == 3u || kind == 4u) {                                         // screens
-    let shine = mirrored(i.at, reflect(-v, n), 0.12, light, q) * (0.04 + 0.6 * pow(1.0 - nv, 5.0));
-    if (q.x.x > 0.0) {
-      let a = textureSampleLevel(shows, once, i.uv, 0, 0.0).rgb; let b = textureSampleLevel(shows, once, i.uv, 1, 0.0).rgb;
-      let glow = select(mix(a, b, clamp(q.x.x - 1.0, 0.0, 1.0)) * 1.5, vec3f(0.80, 0.86, 0.95), kind == 4u);
-      o.colour = glow * min(q.x.x, 1.0) + shine;
-    } else { o.colour = vec3f(0.006) + shine; }
-    return o;
-  }
-  if (kind == 5u || kind == 6u) {                                         // shades and bulbs glow while their lamp is on
-    let l = H.lamps[u32(max(q.x.x - 1.0, 0.0) + 0.5)].rgb * select(0.0, 1.0, q.x.x > 0.5);
-    let through = select(1.1, 5.0, kind == 6u);
-    o.colour = base * light + base * l * through * (0.65 + 0.35 * nv);
-    return o;
-  }
-  if (kind == 8u) {                                                       // the water of the toilet turns while it is flushed
-    let c = i.at.xz; let t = H.right.w; let go = q.x.x;
-    let w = vec2f(sin(c.x * 60.0 + t * 1.3) + go * 4.0 * sin(c.y * 90.0 + t * 26.0), cos(c.y * 55.0 - t * 1.1) + go * 4.0 * cos(c.x * 90.0 - t * 24.0)) * 0.03;
-    let m2 = normalize(n + vec3f(w.x, 0.0, w.y)); let f2 = 0.03 + 0.97 * pow(1.0 - clamp(dot(m2, v), 0.0, 1.0), 5.0);
-    o.colour = mirrored(i.at, reflect(-v, m2), 0.02, light, q) * f2 + light * vec3f(0.5, 0.62, 0.64) * (0.12 + 0.4 * go * abs(w.x) * 8.0);
-    o.clear = 0.22 + f2 + 0.3 * go;
-    return o;
-  }
-  if (kind == 7u) { o.colour = base * light + vec3f(1.9, 0.16, 0.03) * q.x.x; return o; }     // a hot plate
   // everything else
   let r = reflect(-v, bent);
   let f0 = mix(vec3f(0.04), base, m.metal);
-  let f = f0 + (max(vec3f(1.0 - m.rough), f0) - f0) * pow(1.0 - nv, 5.0);
+  let f = f0 + (max(vec3f(1.0 - m.rough), f0) - f0) * five(1.0 - nv);
   let blunt = m.rough * m.rough;
   if (m.metal < 0.5) { o.colour = base * light * (1.0 - f); }
   if (m.rough < 0.8 || m.metal > 0.5) { o.colour += mirrored(i.at, r, blunt, light, q) * f * dark; }
@@ -412,7 +463,7 @@ fn ripple(x: vec2f) -> f32 {
 fn shining(p: vec3f, n: vec3f, k: u32) -> vec4f {
   let q = parts[u32(H.owner[k] + 0.5)]; let near = H.wet[k].rgb;
   let v = normalize(H.eye.xyz - p);
-  let f = 0.03 + 0.97 * pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 5.0);
+  let f = 0.03 + 0.97 * five(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0));
   return vec4f(mirrored(p, reflect(-v, n), 0.02, near, q), f);
 }
 @fragment fn water(i: Wet) -> @location(0) vec4f {
@@ -435,7 +486,7 @@ fn shining(p: vec3f, n: vec3f, k: u32) -> vec4f {
 }
 
 // ---- blankets: points moved by this device, light from six sides ----
-struct Cover { six: array<vec4f, 6>, tint: vec4f }                         // tint.w: it covers somebody, who is under it and not on it
+struct Cover { six: array<vec4f, 6>, tint: vec4f, hands: array<vec4f, 2> }                         // tint.w: it covers somebody; hands: where theirs are, and how far they reach
 @group(1) @binding(0) var<uniform> K: Cover;
 struct Fold { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f }
 @vertex fn cover(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f) -> Fold { return Fold(H.view * vec4f(p, 1.0), p, n, uv); }
@@ -453,8 +504,11 @@ struct Fold { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(
   let q = n * n; let a = sides(n);
   let light = (K.six[a.x].rgb * q.x + K.six[a.y].rgb * q.y + K.six[a.z].rgb * q.z) * mix(0.62, 1.0, smoothstep(0.0, 0.05, edge));
   let base = K.tint.rgb * mix(vec3f(1.0), cloth / max(dot(cloth, vec3f(0.333)), 0.05), 0.35) * (0.75 + 0.25 * dot(cloth, vec3f(0.333)) / 0.6);
+  // of somebody whom it covers only the hands lie on it
+  let hand = min(distance(i.at, K.hands[0].xyz) / K.hands[0].w, distance(i.at, K.hands[1].xyz) / K.hands[1].w);
+  let on = select(1.0, 1.0 - smoothstep(0.7, 1.0, hand), K.tint.w > 0.5);
   let nv = clamp(dot(n, v), 0.0, 1.0);
-  return vec4f(tone(base * light * under(i.at, n, select(0.012, -9.0, K.tint.w > 0.5)) + light * 0.05 * pow(1.0 - nv, 3.0)), 1.0);
+  return vec4f(tone(base * light * under(i.at, n, 0.012, on) + light * 0.05 * pow(1.0 - nv, 3.0)), 1.0);
 }
 `;
 

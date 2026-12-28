@@ -5,9 +5,10 @@ import { Cushions, surfaces } from './cushion.js';
 import { createDrawing } from './draw.js';
 import { loader } from './load.js';
 import { add, cameraOf, clamp, dist, dot, level, norm, sub, turned } from './math.js';
-import { personOf } from './person.js';
+import { near, personOf } from './person.js';
 import { nearest } from './pick.js';
-import { BALLS, LAMPS, PANES, PART, REACH, TAPS } from './shaders.js';
+import { corners, Seen } from './seen.js';
+import { BALLS, CELLS, LAMPS, PANES, PART, REACH, TAPS } from './shaders.js';
 import { Water } from './water.js';
 import { Ways } from './ways.js';
 
@@ -73,6 +74,7 @@ export class Home {
     this.things = Object.fromEntries(plan.things.map((t) => [t.id, t]));
     this.rooms = Object.fromEntries(plan.rooms.map((r) => [r.id, r]));
     this.ways = new Ways(plan.walk);
+    this.seen = new Seen(plan);
     this.time = 0;
     this.day = this.dayTo = 1; // 1 day, 0 evening
     this.outside = null; // [x, y, z]: the home is seen from outside, as a model, and this is its middle
@@ -134,6 +136,8 @@ export class Home {
         shadow: new Float32Array(16),
         sun: [0, 1, 0],
         dark: 0,
+        cells: new Uint32Array(CELLS ** 3 / 2),
+        near: [0, 0, 0, 0, 0, 0, 0, 0],
         touch: [0, 0, 0, 0],
         sky: [1, 1, 1],
         wall: [0.2, 0.18, 0.16],
@@ -313,6 +317,7 @@ export class Home {
     for (const b of this.blankets) b.look(places);
     this.frame.balls.fill(0);
     this.someone?.balls.slice(0, BALLS).forEach((b, k) => this.frame.balls.set(b, k * 4));
+    this.frame.near = near(this.someone?.balls.slice(0, BALLS) || [], this.frame.cells);
   }
 
   // What hair, or anything else that is loose, can come to lie on: rows of x, y, z of the middle, width, height, depth, turn. Boxes of furniture
@@ -396,25 +401,16 @@ export class Home {
     if (this.outside) return this.shownModel(g, camera.eye);
     const kind = this.things[g.thing]?.kind;
     if (g.thing !== 'room' && (!g.part || kind === 'curtain') && this.before(camera.eye, g)) return false;
-    // is any corner of its box in the picture? Parts that move get some room
-    const pad = g.part || kind === 'chair' ? 1 : 0.1,
-      { eye, right, up, ahead } = camera,
-      rx = dot(right, right),
-      uy = dot(up, up),
+    // is any corner of its box where its room can be seen? Parts that move get some space
+    const part = this.seen.part(g.room, g.thing),
       out = [0, 0, 0, 0, 0];
-    for (let k = 0; k < 8; k++) {
-      const d = sub(
-          [0, 1, 2].map((i) => (k & (1 << i) ? g.hi[i] + pad : g.lo[i] - pad)),
-          eye,
-        ),
-        z = dot(d, ahead),
-        x = dot(d, right) / rx,
-        y = dot(d, up) / uy;
+    if (!part) return false;
+    for (const [x, y, z] of corners(camera, g.lo, g.hi, g.part || kind === 'chair' ? 1 : 0.1)) {
       out[0] += z < 0.02;
-      out[1] += x > z;
-      out[2] += x < -z;
-      out[3] += y > z;
-      out[4] += y < -z;
+      out[1] += x < part[0] * z;
+      out[2] += x > part[1] * z;
+      out[3] += y < part[2] * z;
+      out[4] += y > part[3] * z;
     }
     return out.every((n) => n < 8);
   }
@@ -593,6 +589,7 @@ export class Home {
     this.step(dt);
     if (this.cushions.step(dt, this.lies, this.places)) this.tell('surfaces', {});
     this.adapt(camera.eye, dt);
+    this.seen.look(camera);
     Object.assign(F, {
       time: this.time % 3600,
       day: d,
@@ -614,6 +611,7 @@ export class Home {
     this.lie(F, dt, camera.eye);
     this.lightHeld(dt);
     for (const g of this.groups) this.put(g, F, camera);
+    F.order = this.nearFirst(camera.eye);
     this.shadows(encoder, frame, F, dt);
     this.drawing.ready(camera, F);
   }
@@ -642,14 +640,28 @@ export class Home {
 
   lie(F, dt, eye) {
     const here = this.roomOf(eye);
-    F.covers = this.blankets.filter((c) => this.outside || c.room === here || Math.hypot(eye[0] - c.at[0], eye[2] - c.at[2]) < 6);
+    const near = this.blankets.filter((c) => this.outside || c.room === here || Math.hypot(eye[0] - c.at[0], eye[2] - c.at[2]) < 6);
+    F.covers = near.filter((c) => this.outside || this.seen.part(c.room)); // the others move, too, but behind a wall
     for (const c of this.blankets) {
-      if (!F.covers.includes(c) && c.go >= 1) continue;
+      if (!near.includes(c) && c.go >= 1) continue;
       c.step(Math.min(dt, 1 / 30), this.someone);
       if (c.light && (c.lightT = (c.lightT || 0) - dt) > 0) continue;
       c.lightT = 0.5;
       c.light = this.sixLights([c.at[0], c.top + 0.45, c.at[2]]);
     }
+  }
+
+  // what is near is drawn first, for what lies behind it then costs nothing: room by room, and its walls after everything that stands in it
+  nearFirst(eye) {
+    const { order } = this.seen,
+      far = (g) => Math.hypot(...eye.map((v, i) => Math.max(g.lo[i] - v, 0, v - g.hi[i]))),
+      place = (room) => (order.includes(this.seen.space(room)) ? order.indexOf(this.seen.space(room)) : order.length), // some show only a wall
+      turn = (g) => (g.room === 'props' ? -1 : place(g.room)) * 200 + (g.thing === 'room' ? 100 : far(g));
+    return this.groups
+      .filter((g) => this.frame.show[g.k])
+      .map((g) => [turn(g), g.k])
+      .sort((a, b) => a[0] - b[0])
+      .map((v) => v[1]);
   }
 
   put(g, F, camera) {
@@ -676,7 +688,7 @@ export class Home {
         glow,
         this.rooms[g.room]?.outdoor ? -1 : SOFT.includes(kind) ? 1 : 0,
         this.shut(room),
-        four[0] + four[1] * LAMPS + four[2] * LAMPS ** 2 + four[3] * LAMPS ** 3,
+        four.some((l) => F.lamps[l * 4 + 1] > 0) ? four.reduce((all, l, i) => all + l * 16 ** i, 0) : -1,
       ],
       at + 12,
     );

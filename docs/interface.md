@@ -45,6 +45,8 @@ character.draw(pass, frame);
 home.drawClear(pass);
 ```
 
+`drawSolid` draws twice: first only how far away everything is, then the colour of what is seen. Whatever is drawn into the pass before it hides parts of the room and saves their time, too.
+
 `home.destroy()` gives all memory of the graphics card back.
 
 ## Using things

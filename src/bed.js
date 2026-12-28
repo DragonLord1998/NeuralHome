@@ -13,6 +13,7 @@ const WIDE = 1.3, // metres: on a narrower bed there is no room for it beside so
   LEAST = 0.022, // metres above the mattress: thin cloth that lies lower shimmers through the sheet
   HOLD = 0.03, // so firmly it stays where it was put
   ARM = 0.09, // how thick an arm is, as a part of the way from the hips to the neck
+  HAND = 0.17, // metres
   ARMS = ['_l', '_r'].flatMap((s) => [
     ['upper_arm' + s, 'forearm' + s],
     ['forearm' + s, 'hand' + s],
@@ -37,6 +38,16 @@ export class BedBlanket extends Blanket {
   // does it lie on somebody, or is it on its way there or from there?
   get covers() {
     return !!this.who && (this.mode === 'over' || (this.go < 1 && this.mode === 'open'));
+  }
+
+  // the middle of both hands of whoever is there, a little beyond the wrists, and how far a hand reaches
+  get hands() {
+    const { places } = this.who;
+    return ['_l', '_r'].flatMap((s) => {
+      const hand = places['hand' + s],
+        arm = places['forearm' + s] || hand;
+      return hand ? [...hand.slice(0, 3).map((v, k) => v + (v - arm[k]) * 0.35), HAND] : [0, -9, 0, HAND];
+    });
   }
 
   want(mode, seconds = 1.3) {

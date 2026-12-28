@@ -89,6 +89,8 @@ node --test tests/lying.test.mjs             # blanket and cushion of somebody w
 node --test tests/eye.test.mjs               # what a visitor sees, also of twenty recorded falls
 node --test tests/water.test.mjs             # streams, bath and towel; Python says the same
 node --test tests/light.test.mjs             # the light on somebody who is there
+node --test tests/seen.test.mjs              # rooms behind walls are not drawn, and nothing that can be seen is left out
+node --test tests/drawing.test.mjs           # nothing is lost by the ways that save time while drawing
 node --test tests/load.test.mjs              # a server that is busy, silent or has not got a file
 npm install playwright && npx playwright install chromium
 node tests/page.js                           # uses the flat in a browser
@@ -102,9 +104,9 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 |---|---|
 | To load | 5.5 MB for the flat and 5.9 MB of pictures |
 | Until the page can be used, files on the same computer | 3 to 4 s |
-| A picture of the living room, 960 x 600, smoothed four times | 14 ms |
-| Page test | 65 checks, 48 s |
-| Python tests | 43 tests, 74 s of processor time; every way between all places where something is used |
+| A picture of the living room, 960 x 600, smoothed four times | 9 ms |
+| Page test | 68 checks, 49 s |
+| Python tests | 44 tests, 57 s of processor time; every way between all places where something is used |
 
 ## Still open
 

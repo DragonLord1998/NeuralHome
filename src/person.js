@@ -1,7 +1,8 @@
 // Somebody in the home, roughly: balls that press into cushions and throw a soft shadow, rods a blanket lies on, and the solid body that
 // water meets.
 // places: { hips: [x, y, z], chest: [...], head: [...], ... } by the roles of the Neural series; what is missing is left out.
-import { add, dist, norm, sub } from './math.js';
+import { add, clamp, dist, norm, sub } from './math.js';
+import { CELLS } from './shaders.js';
 
 // role, radius, as parts of the distance from hips to neck (about half a metre on an adult)
 const BALLS = [
@@ -60,4 +61,30 @@ export function personOf(places) {
       })),
     ],
   };
+}
+
+// How far the balls of somebody keep light off, as part of their radius (`under` in shaders.js), and a list of the ones that reach a place: the
+// box round all of them is divided into cells, and every cell has a bit for each ball. Most of a room is out of reach of all of them.
+// cells: 16 bits for every cell, two of them in a number. Gives the corner of the box and 1 / size of a cell
+const REACHES = Math.sqrt(14) + 1e-3;
+export function near(balls, cells) {
+  cells.fill(0);
+  if (!balls.length) return [0, 0, 0, 0, 0, 0, 0, 0];
+  const low = [0, 1, 2].map((a) => Math.min(...balls.map((b) => b[a] - REACHES * b[3])) - 0.01),
+    high = [0, 1, 2].map((a) => Math.max(...balls.map((b) => b[a] + REACHES * b[3])) + 0.01),
+    size = low.map((v, a) => (high[a] - v) / CELLS);
+  balls.forEach((b, bit) => {
+    const far = REACHES * b[3] + 1e-3,
+      [from, to] = [-far, far].map((d) => size.map((s, a) => clamp(Math.floor((b[a] + d - low[a]) / s), 0, CELLS - 1))),
+      // how far a cell is away along one side
+      off = (a, i) => Math.max(low[a] + i * size[a] - b[a], 0, b[a] - low[a] - (i + 1) * size[a]);
+    for (let z = from[2]; z <= to[2]; z++)
+      for (let y = from[1]; y <= to[1]; y++)
+        for (let x = from[0]; x <= to[0]; x++) {
+          if (Math.hypot(off(0, x), off(1, y), off(2, z)) > far) continue;
+          const k = x + CELLS * (y + CELLS * z);
+          cells[k >> 1] |= 1 << (bit + 16 * (k & 1));
+        }
+  });
+  return [...low, 0, ...size.map((s) => 1 / s), 0];
 }
