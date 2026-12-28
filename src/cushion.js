@@ -21,9 +21,8 @@ const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u),
   higher = ([x, y, z, w, h, d, turn], more) => [x, y + more / 2, z, w, h + more, d, turn],
   round = ([x, y, z, w, h, d, turn]) => STEPS.map(([part, up]) => [x, y - (h * (1 - up)) / 2, z, w * part, h * up, d * part, turn]);
 
-// what hair can lie on, of things of a plan
-export const surfaces = (things) =>
-  things.flatMap((t) => (t.boxes || []).flatMap((b) => (t.kind === 'bed' && b[4] <= PILLOW ? round(higher(b, STUFFED)) : [higher(b, CLOTH)])));
+// what hair can lie on, of a thing of a plan
+export const surfaces = (t) => (t.boxes || []).flatMap((b) => (t.kind === 'bed' && b[4] <= PILLOW ? round(higher(b, STUFFED)) : [higher(b, CLOTH)]));
 
 export class Cushions {
   // home: { plan, things, held: names of what somebody carries, move(name, matrix or null) }
@@ -64,15 +63,18 @@ export class Cushions {
     return changed;
   }
 
-  // those that lie somewhere, in the form of surfaces()
+  // the names of those that lie somewhere, and their form as surfaces() gives it
+  get lying() {
+    return [...this.laid.keys()].filter((name) => this.laid.get(name).u === 1);
+  }
+
   get boxes() {
-    return [...this.laid]
-      .filter(([, c]) => c.u === 1)
-      .flatMap(([name, c]) => {
-        const { at, size, turn } = this.home.things[name],
-          [x] = axes(turn, c.ahead);
-        return round([c.to[0], at[1] + (size[2] / 2) * FLAT, c.to[1], size[0], size[2] * FLAT, size[1], Math.atan2(-x[2], x[0])]);
-      });
+    return this.lying.flatMap((name) => {
+      const c = this.laid.get(name),
+        { at, size, turn } = this.home.things[name],
+        [x] = axes(turn, c.ahead);
+      return round([c.to[0], at[1] + (size[2] / 2) * FLAT, c.to[1], size[0], size[2] * FLAT, size[1], Math.atan2(-x[2], x[0])]);
+    });
   }
 
   // where it is on its way: three rows of a matrix from its own frame, its foot at zero and its front to +z, to the room

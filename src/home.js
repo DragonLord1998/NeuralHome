@@ -327,7 +327,65 @@ export class Home {
   // What hair, or anything else that is loose, can come to lie on: rows of x, y, z of the middle, width, height, depth, turn. Boxes of furniture
   // are made for bodies, which sink in a little; these are as high as the cloth that is drawn. The event 'surfaces' says that they have changed
   get surfaces() {
-    return [...surfaces(this.plan.things), ...this.cushions.boxes];
+    return [...this.plan.things.flatMap(surfaces), ...this.cushions.boxes];
+  }
+
+  // How soft each row of `surfaces` is on top, from 0, hard, to 1: somebody there presses it down by dent() times that
+  get softness() {
+    this.softs ||= this.plan.things.flatMap((t) => {
+      const tops = this.topsOf(t),
+        near = ([x, y, z, w, high, d, turn]) =>
+          tops.filter((p) => Math.abs(y + high / 2 - p[1]) < 0.08 && inBox([x, y, z, w, high, d, turn], [p[0], y, p[2]]));
+      return surfaces(t).map((row) => middle(near(row)));
+    });
+    const { lying, boxes } = this.cushions;
+    return [...this.softs, ...lying.flatMap((name) => Array(boxes.length / lying.length).fill(middle(this.topsOf(this.things[name]))))];
+  }
+
+  // the points of a thing that look upwards, as they are drawn: x, y, z and how soft it is there. None of what is hard anyway
+  topsOf(t) {
+    if (!SOFT.includes(t.kind)) return [];
+    const { pos, nrm, col, tri } = this.data,
+      { spread } = this.head,
+      out = [];
+    for (const g of this.groups.filter((g) => g.thing === t.id && g.room !== 'props'))
+      for (let i = g.first; i < g.first + g.count; i += 3) {
+        const k = 4 * (g.base + tri[i]);
+        if (nrm[k + 1] > 64) out.push([...[0, 1, 2].map((a) => ((pos[k + a] / 65535) * 2 - 1) * spread), col[k + 3] / 255]);
+      }
+    return out;
+  }
+
+  // How many metres a surface that is wholly soft gives way at a point of it, under whoever is there: the same as dent() in shaders.js
+  dent([x, y, z]) {
+    const deep = (this.someone?.balls || []).slice(0, BALLS).map(([bx, by, bz, r]) => {
+      const d = Math.hypot(x - bx, z - bz) / r;
+      return d < 2.4 ? (y - (by - r) + 0.004) * Math.exp(-d * d * 0.8) : 0;
+    });
+    return clamp(Math.max(0, ...deep), 0, 0.16);
+  }
+
+  // The walls in the form of `surfaces`, up to the sill under a window. Doors are not among them
+  get walls() {
+    return this.plan.walls.map(([x0, z0, x1, z1, high, thick]) => [
+      ...[(x0 + x1) / 2, high / 2, (z0 + z1) / 2],
+      ...[Math.hypot(x1 - x0, z1 - z0), high, thick, Math.atan2(z0 - z1, x1 - x0)],
+    ]);
+  }
+
+  // What is in somebody's hands: { name, matrix, box }. matrix as carry() got it; box: x, y, z of its middle, width, height and depth in its own
+  // frame, which the matrix leads out of
+  get inHands() {
+    return [...this.held].map(([name, { matrix, open }]) => ({ name, matrix: [...matrix], box: this.boxOf(name, open) }));
+  }
+
+  boxOf(name, open) {
+    const own = this.groups.filter((g) => g.room === 'props' && g.thing === name && (g.part === 'open') === open),
+      t = this.things[name];
+    if (!own.length) return t ? [0, t.size[1] / 2, 0, ...t.size] : null;
+    const lo = [0, 1, 2].map((a) => Math.min(...own.map((g) => g.lo[a]))),
+      hi = [0, 1, 2].map((a) => Math.max(...own.map((g) => g.hi[a])));
+    return [...lo.map((v, a) => (v + hi[a]) / 2), ...lo.map((v, a) => hi[a] - v)];
   }
 
   // ---- time ----
@@ -839,6 +897,7 @@ export class Home {
   }
 }
 
+const middle = (points) => points.map((p) => p[3]).sort((a, b) => a - b)[points.length >> 1] ?? 0; // how soft most of them are
 const over = ({ at, turn, size }, p) => inBox([at[0], p[1], at[2], size[0], 1, size[2], turn], p);
 const within = (b, p, m = 0) => p[0] > b[0] - m && p[0] < b[2] + m && p[2] > b[1] - m && p[2] < b[3] + m;
 

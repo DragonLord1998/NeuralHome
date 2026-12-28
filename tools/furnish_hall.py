@@ -185,7 +185,7 @@ def sofa(t):
             s += rod(0.017, 0.125, "walnut", 14).moved(x * (w / 2 - 0.12), 0, z * (d / 2 - 0.11))
     s += soft_box(w - 0.03, 0.60, 0.20, "boucle", 0.075, 0.06, 0.01, 9, wrinkle=0.002).turned("x", -0.07).moved(0, 0.48, -d / 2 + 0.115)
     for x in (-1, 1):
-        s += soft_box(seat_w - 0.008, 0.175, 0.70, "boucle", 0.06, 0.045, 0.020, 20 + x).moved(x * seat_w / 2, 0.335, 0.095)
+        s += soft_box(seat_w - 0.008, 0.175, 0.70, "boucle", 0.06, 0.045, 0.020, 20 + x).moved(x * seat_w / 2, 0.335, 0.095).flag(soft=0.5)
         s += (
             soft_box(seat_w - 0.015, 0.40, 0.20, "boucle", 0.085, 0.045, 0.012, 30 + x, wrinkle=0.006)
             .turned("x", -0.20)

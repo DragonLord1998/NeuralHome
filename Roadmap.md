@@ -7,18 +7,18 @@ Every change that finishes something also brings this list up to date. "Done" me
 ## Done
 
 - [x] A flat, and a small cabin as a second example, where doors, lamps, taps, drawers, windows, beds and more can be used
-- [x] Beds, an armchair, blankets and cushions that give way, and water that flows and splashes
+- [x] Beds, sofa, armchair, blankets and cushions that give way, and water that flows and splashes
 - [x] Somebody who lives there: walks to things, uses them and finds something to do
 - [x] Things lie in the hand with the fingers closed round them, in the light of the place where they are held
 - [x] Feet, hands and backs darken what they touch; a room takes less than half as long to draw as before
 - [x] The pillow is in the hands while it is shaken, and a coat comes off its hook to be looked at
 - [x] Room at the dining table: nobody leans into its edge or sits in the back rest any more, and the ways past the chairs stay open
 - [x] Pictures reach the graphics card in a way that older versions of Safari should take as well (not tried in Safari itself)
+- [x] Sizes of carried things, walls, and how far a seat gives way can be read by whatever touches them
 
 ## In progress
 
-- [ ] Sizes of carried things, walls, and how far a seat gives way, so that soft tissue can answer to them (built, being tested)
-- [ ] The sofa gives way under somebody, as the beds and the armchair do (built, being tested)
+- [ ] Soft tissue answers to carried things, walls and soft seats; the numbers for it are there, [NeuralBody](https://github.com/DragonLord1998/NeuralBody) does the rest
 
 ## Next
 

@@ -108,6 +108,8 @@ test('a loose cushion comes under the head of somebody who lies on the sofa, and
   assert.ok(top < there.head[1] + 0.02 && top > use.seat[1]);
   const [x, y, z, , high] = home.surfaces.at(-1);
   assert.equal(home.surfaces.length, before + 3);
+  assert.equal(home.softness.length, before + 3, 'one number for each row');
+  assert.ok(home.softness.every((v) => v >= 0 && v <= 1));
   assert.ok(Math.hypot(x - middle[0], y - middle[1], z - middle[2]) < 0.01 && Math.abs(y + high / 2 - top) < 0.01);
 
   home.phase('sofa', 'lie', 'out');
