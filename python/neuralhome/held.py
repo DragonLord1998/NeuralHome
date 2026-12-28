@@ -59,6 +59,13 @@ def least(a, b):
     return turned(axis, np.arctan2(np.linalg.norm(axis), a @ b)) if np.linalg.norm(axis) > 1e-9 else np.eye(3)
 
 
+def facing(across, ahead):
+    """three directions, in columns: along the first one, as far ahead as that leaves, and across both"""
+    X = unit(np.asarray(across, float))
+    Z = unit(ahead - X * (X @ ahead))
+    return np.stack([X, np.cross(Z, X), Z], 1)
+
+
 def rows(R, at, of):
     """a matrix that turns by R and brings the point `of` to `at`"""
     return np.concatenate([R, (np.asarray(at) - R @ np.asarray(of, float))[:, None]], 1)
@@ -214,6 +221,9 @@ class Held:
             X = unit(at[0] - at[1]) * [1, 0, 1] if front is None else np.cross(UP, front)  # between the hands, or as they look
             X = unit(X)
             Z = np.cross(X, UP)
+        elif "across" in grip:  # it goes along with both hands, however they tilt it
+            own, now = facing(grip["across"], grip["ahead"]), facing(at[1] - at[0], sum(h.way([1, 0, 0]) for h in hands))
+            return rows(now @ own.T, middle, grip["of"])
         elif stays == "reads":  # it looks to the eyes, its upper edge where the top of the head is
             Z = unit(self.eyes(turns, places) - middle)
             X = unit(np.cross(turns[c.roles["head"]] @ UP, Z))
@@ -263,7 +273,8 @@ class Held:
         R, own = matrix[:, :3], [0, grip["foot"], 0] if stick else grip["of"]
         origin, hands = R @ own + matrix[:, 3], self.sides(grip, turns, places)
         at = {side: Hand(self.character, turns, places, side).place(g["at"]) for side, g in hands.items()}
-        first = max(at, key=lambda side: at[side] @ R[:, 0])  # which hand is where the thing has its +x
+        line = R @ grip.get("across", [1, 0, 0])
+        first = max(at, key=lambda side: at[side] @ line)  # which hand is where the thing has its +x
         for side, g in hands.items():
             hand = Hand(self.character, turns, places, side)
             if stick:
@@ -271,7 +282,7 @@ class Held:
                 D = least(hand.way(g["runs"]), R[:, 1])
             else:
                 x = 1 if side == first else -1
-                to = origin + R[:, 0] * x * grip["wide"] / 2
+                to = origin + line * x * grip["wide"] / 2
                 D = palm(hand, R, g, x) if "palms" in g else np.eye(3)
             D = between(np.eye(3), D, much)
             wrist = at[side] + (to - at[side]) * much - D @ (at[side] - hand.wrist)

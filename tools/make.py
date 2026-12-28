@@ -2,7 +2,7 @@
 
     python tools/make.py flat [--rays 512] [--work build] [--keep]
 
-plan.py (rooms, uses, walking grid) -> meshes.py (furniture) -> bake.py, mend.py, even.py (light) -> pack.py (one file for the page).
+plan.py (rooms, uses, walking grid) -> meshes.py (furniture) -> bake.py, mend.py, taken.py, even.py (light) -> pack.py (one file for the page).
 The results are home/<layout>.json and home/<layout>.bin; what lies between goes into the work folder. --keep: light that was worked out
 before is kept, only new points are looked at, which makes small changes quick. --again thing ...: these things or rooms in any case, for
 what is new may change the light round it."""
@@ -42,6 +42,7 @@ def main():
         ["meshes.py", meshes],
         ["bake.py", meshes, light, o.rays, *keep],
         ["mend.py", meshes, light],
+        ["taken.py", meshes, light],
         ["even.py", meshes, light],
         ["pack.py", meshes, light, o.to],
     ):

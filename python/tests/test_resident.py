@@ -166,6 +166,24 @@ class Uses(unittest.TestCase):
         life.until(lambda: not life.r.holding[0])
         self.assertTrue(life.body.now and 4.3 < life.body.now.t < 4.6)
 
+    def test_what_two_hands_reach_for_waits_until_both_are_there(self):
+        """a coat hangs on its hook while the hands come, and again when they leave it: its grip says that it is taken for the loop only"""
+        life = Life()
+        for do in ("jacket", "pillow"):
+            u = next(u for u in life.flat.uses if u["do"] == do)
+            with self.subTest(do):
+                held = {}
+                life.r.use(u["thing"], do)
+                look = lambda: held.setdefault(life.phase(), set()).add(life.r.holding)
+                life.until(lambda: look() or life.phase() == "loop")
+                life.until(look, 1.0)
+                life.r.stop()
+                life.until(lambda: look() or life.idle())
+                self.assertEqual(held.pop("loop") - {(None, None)}, {(u["holds"], u["clip"])})
+                self.assertIn("in", held)
+                self.assertIn("out", held)
+                self.assertEqual(set().union(*held.values()), {(None, None)})
+
     def test_a_seat_is_behind_whoever_sits_down(self):
         """a movement knows where the seat is, but not that it is turned: only who lies down turns, and who has no movement so far"""
         for home in ("flat", "cabin"):

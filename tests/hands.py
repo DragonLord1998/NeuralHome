@@ -71,7 +71,7 @@ def main(who="sam", to=Path(__file__).with_name("hands.json.gz")):
     for use in flat.uses:
         what = use.get("holds"), use["clip"]
         file = MOVES / f"{use['clip']}.motion.json"
-        if not what[0] or what in seen or not file.is_file():
+        if what[0] in (None, "blanket") or what in seen or not file.is_file():  # the blanket of a bed moves by itself
             continue
         seen.add(what)
         m = nce.Motion.load(file)

@@ -43,6 +43,8 @@ Metres everywhere, y up, right-handed. An angle of 0 looks along +z and grows to
 | `tips`, `rim` | a cup: how many degrees it tips at the lips, and its rim (x, y, z, radius) |
 | `open` | it is used in its open form: the part `open` of the mesh is shown instead of the thing |
 | `wide`, `palms` | a thing between two hands: metres from one palm to the other. The arms bring each hand to its side. `palms`: where the palm on the side of -x looks, as a direction of the thing; the other one is its mirror image |
+| `across`, `ahead` | a thing that goes along with both hands, however they tilt it: the way from the left palm to the right one, and where the fingers point, as directions of the thing |
+| `taken` | `"loop"`: the movement reaches for it at first and lets go of it at the end, so it is in the hands during its middle part only |
 | `plays` | for a thing in one hand: the place where the other hand plays it |
 | `before` | what was different in this grip for older movements. While the hands are at the thing, the version that fits them better is taken: for two hands the one that turns them less, otherwise the one with the other hand closer to `plays` |
 | `fingers` | thumb: over the palm, away from the fingers, bent; then index, middle, ring and little finger: bent at the knuckle, and at the joints further out. Radians, counted from a straight finger |

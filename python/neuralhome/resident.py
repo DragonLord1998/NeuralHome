@@ -17,6 +17,7 @@ import random
 
 from .day import PAUSE, Day
 from .errand import Broken, Errand
+from .held import grip_of
 from .movements import LATER
 
 ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
@@ -245,7 +246,10 @@ class Resident:
         e = self.errand
         if not e or not e.holds:
             return None, None
-        return e.holds, e.use["clip"] if e.phase in ("in", "loop", "out", "once") else None
+        clip = e.use["clip"]
+        if grip_of(self.flat, e.holds, clip).get("taken") == "loop" and e.phase != "loop":
+            return None, None
+        return e.holds, clip if e.phase in ("in", "loop", "out", "once") else None
 
     def around(self, at, without=()):
         """boxes close to (x, z), as seen from the floor under their feet: rows of x, y, z, width, height, depth, angle"""

@@ -25,7 +25,7 @@ This is how the cabin in `home` was made; without a graphics card by NVIDIA it t
 | `plan.py` | layout -> `home/<name>.json`: rooms, walls, walking grid, uses, collision boxes |
 | `meshes.py` | layout -> triangles, with `shell.py` (walls, doors, windows), `furnish_*.py` (furniture), `shapes.py` (rounded boxes, turned and bent shapes) and `drape.py` (cloth that falls over things) |
 | `bake.py` | light: the sky and the sun through every window, and every lamp on its own, with three bounces |
-| `mend.py`, `even.py` | light for points that lie hidden inside of something, and for narrow edges |
+| `mend.py`, `taken.py`, `even.py` | light for points that lie hidden inside of something, for the places of things that can be taken away, and for narrow edges |
 | `pack.py` | triangles and light -> `home/<name>.bin` |
 | `surface.py` | a photograph of a surface -> a picture for `home/surface` |
 

@@ -215,6 +215,28 @@ GRIPS = {
     "box": dict(
         hand="both", of=[0, 0, 0.12], at=[0.075, 0.026, 0], stays="upright", wide=0.3, palms=[1, 0, 0], fingers=fingers([-0.2, 0, -0.6], [0.1, 0.1])
     ),
+    # by its shoulders, off the hook
+    "coat": dict(
+        hand="both",
+        taken="loop",
+        of=[0, 0.59, 0],
+        at=[0.075, 0.03, 0],
+        front=[-1, 0, 0],
+        stays="upright",
+        wide=0.36,
+        fingers=[[0.5, -0.5, -0.1], [0.9, 0.6], [1.2, 0.4], [0.6, 0.85], [0.6, 0.85]],
+    ),
+    # by both corners of its near side
+    "pillow": dict(
+        hand="both",
+        taken="loop",
+        of=[0.303, 0.2, 0],
+        at=[0.075, 0.026, 0],
+        across=[0.01, 0.904, -0.428],
+        ahead=[-0.946, -0.288, -0.147],
+        wide=0.38,
+        fingers=[[1.1, -0.5, 0.1], [0, 0.25], [0, 0.25], [0.2, 0.15], [0.3, 0.3]],
+    ),
     # pressed to the chest
     "cushion": dict(
         hand="both",

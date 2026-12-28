@@ -19,6 +19,15 @@ def pillow(w, d, seed, colour, m="linen"):
     return paint(s, colour)
 
 
+def upright(seed, colour):
+    """a cushion that leans on the head of the bed; its middle is above the origin"""
+    return pillow(0.60, 0.40, seed, colour).turned("x", 1.02).moved(0, 0.205, 0).flag(soft=0.6)
+
+
+def bed_cushion(t):
+    return {"": upright(10, CLAY)}
+
+
 def bed(t):
     w, high, d = t["size"]
     double, top = w > 1.2, 0.52
@@ -52,8 +61,8 @@ def bed(t):
     rows = [(-0.40, "#ffffff"), (0.40, "#ffffff")] if double else [(0, "#ffffff")]
     for k, (x, c) in enumerate(rows):
         soft += pillow(0.66 if double else 0.62, 0.44, 3 + k, c).turned("x", 0.16).moved(x, top + 0.075, -d / 2 + 0.34).flag(soft=0.6)
-        if double:
-            soft += pillow(0.60, 0.40, 9 + k, CLAY if k else "#d8b99a").turned("x", 1.02).moved(x * 1.02, top + 0.205, -d / 2 + 0.245).flag(soft=0.6)
+        if double and not k:  # the other one can be taken
+            soft += upright(9, "#d8b99a").moved(x * 1.02, top, -d / 2 + 0.245)
     return {"": s, "soft": soft}
 
 

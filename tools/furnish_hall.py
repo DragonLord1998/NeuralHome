@@ -556,20 +556,25 @@ def shoe_bench(t):
 
 
 def coats(t):
-    """a board with hooks, two coats, a hat and a bag; its foot is at .80"""
+    """a board with hooks, a coat and a bag; its foot is at .80. The coat on the middle hook is a thing of its own, with room
+    for a hand on either side of it"""
     w, h, d = t["size"]
     s = rbox(w, 0.09, 0.018, 0.003, OAK, (0, 0.90, -d / 2 + 0.010), grain="x", cell=0.12)
-    hooks = (-0.36, -0.12, 0.12, 0.36)
+    hooks = (-0.50, 0, 0.48)
     for x in hooks:
         p = S.curve([(x, 0.905, -d / 2 + 0.02), (x, 0.895, 0.0), (x, 0.905, 0.022), (x, 0.93, 0.026)], 4)
         s += paint(tube(p, 0.0055, "black", 8), INK) + paint(
             rod(0.011, 0.008, "black", 12).turned("x", math.pi / 2).moved(x, 0.905, -d / 2 + 0.018), INK
         )
-    s += coat(0.40, 0.88, "#c3a27a", 1).moved(-0.36, 0.02, 0.012) + coat(0.38, 0.74, "#39464e", 2).moved(-0.10, 0.16, 0.014)
+    s += coat(0.40, 0.88, "#c3a27a", 1).moved(-0.50, 0.02, 0.012)
     bag = soft_box(0.27, 0.30, 0.06, "linen", 0.02, 0.05, 0.012, 5, seg=2, wrinkle=0.006).moved(0.30, 0.42, 0.0)
     strap = tube(S.curve([(0.20, 0.56, 0), (0.24, 0.75, 0.004), (0.355, 0.905, 0.012), (0.38, 0.75, 0.004), (0.40, 0.56, 0)], 6), 0.006, "leather", 6)
-    s += paint(bag, "#d9cdb6") + paint(strap, "#7a4b2e")
+    s += (paint(bag, "#d9cdb6") + paint(strap, "#7a4b2e")).moved(0.12, 0, 0)
     return {"": s}
+
+
+def dark_coat(t):
+    return {"": coat(0.38, 0.68, "#39464e", 2)}
 
 
 def coat(w, h, colour, seed):

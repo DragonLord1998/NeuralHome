@@ -491,6 +491,7 @@ thing(
         (0.40, 0.57, -0.74, 0.66, 0.12, 0.42, 0.05),
     ],
 )
+thing("pillow", "Cushion", "pillow", "bedroom", (0.285, 5.992), EAST, (0.60, 0.40, 0.25), y=0.52, small=True, block=False, on="bed")
 for tag, v in (("n", 5.27), ("s", 7.53)):
     thing(
         "bedside_" + tag,
@@ -861,13 +862,14 @@ thing(
     "Coat hooks",
     "hooks",
     "entrance",
-    (6.58, 1.60),
+    (6.58, 1.69),
     WEST,
-    (0.95, 1.00, 0.14),
+    (1.20, 1.00, 0.14),
     y=0.80,
     block=False,
-    uses=[use("coat", "Take the coat", "coat_take", (6.07, 1.35, EAST), touch=(6.56, 1.62, 1.35))],
+    uses=[use("coat", "Take the coat", "coat_take", (6.07, 1.19, EAST), touch=(6.56, 1.62, 1.19))],
 )
+thing("coat", "Coat", "coat", "entrance", (6.566, 1.69), WEST, (0.38, 0.68, 0.12), y=1.02, small=True, block=False, on="coats")
 thing("doormat", "Doormat", "rug", "entrance", (6.05, 0.42), SOUTH, (0.75, 0.015, 0.45), block=False)
 thing(
     "vacuum",
@@ -1056,12 +1058,10 @@ for q, far in (("lie", ""), ("lie_far", "_far")):
     )
 u = next(k for k in next(t for t in THINGS if t["id"] == "bed")["uses"] if k["do"] == "lie")
 more("alarm", dict(u, do="stop", label="Switch off the alarm", clip="bed_alarm"))
-BESIDE = (1.60, NORTH_EDGE - GAP, SOUTH)
 more(
     "bed",
     use("fold", "Fold the blanket back", "bed_fold", (1.35, NORTH_EDGE - GAP, SOUTH), touch=(1.35, 0.58, 5.90), holds="blanket"),
-    use("pillow", "Shake the pillow", "pillow_shake", (0.68, NORTH_EDGE - GAP, SOUTH), touch=(0.68, 0.62, 5.74), holds="pillow"),
-    use("clothes", "Fold clothes", "clothes_fold", BESIDE, holds="shirt"),
+    use("pillow", "Shake the pillow", "pillow_shake", (0.68, NORTH_EDGE - GAP, SOUTH), touch=(0.39, 0.555, 5.692), holds="pillow"),
     use("bounce", "Jump on the bed", "bed_bounce", (2.42, 6.40, WEST), (1.20, 0.52, 6.40, EAST)),
 )
 more(
@@ -1102,7 +1102,9 @@ more(
     use("smooth", "Smooth the clothes", "dress_smooth", (2.62, 6.40, EAST)),
     use("pose", "Pose", "pose_hip", (2.62, 6.40, EAST)),
 )
-more("coats", use("jacket", "Put on a jacket", "jacket_on", (6.05, 1.90, EAST), holds="coat"))
+more("coats", use("jacket", "Look at the coat", "coat_look", (6.116, 1.69, EAST), touch=(6.566, 1.61, 1.69), holds="coat"))
+for name, on, do in (("coat", "coats", "jacket"), ("pillow", "bed", "pillow")):  # the same when one points at the thing itself
+    more(name, next(u for t in THINGS if t["id"] == on for u in t["uses"] if u["do"] == do))
 more("railing", use("breathe", "Breathe deeply", "breathe", (6.70, 9.42 - 0.025 - GAP, SOUTH)))
 more(
     "basin",

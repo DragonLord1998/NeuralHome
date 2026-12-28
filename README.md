@@ -14,7 +14,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 
 ## What works
 
-- [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 94 things, 159 uses
+- [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 96 things, 160 uses
 - [x] Lamps, doors, windows, curtains, drawers, cupboards, oven, fridge, television and taps that work, and water that flows and fills the bath
 - [x] Beds, sofas, blankets and cushions that give way; a blanket opens for whoever lies down and covers them, and a cushion comes under the head
 - [x] An eye that goes round somebody, stays in the rooms, sees what they do, and looks down at whoever lies on the floor
@@ -22,7 +22,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 - [x] Every thing says how it is used: where one stands and sits, which movement belongs to it, what moves meanwhile
 - [x] A simple file format and the tools for your own rooms, with a small second home as an example
 - [x] Somebody who lives there: walks to a thing through doors that open in time, uses it, gets up again, and finds something to do when left alone (Python, for any character)
-- [x] Cup, book, phone, towel, broom and 16 other things lie in the hand that holds them, and the fingers close round them (Python, for any character with fingers)
+- [x] Cup, book, phone, towel, broom and 18 other things lie in the hand that holds them, and the fingers close round them (Python, for any character with fingers)
 - [x] Water as others can use it: where it runs, how warm, how high it stands; a stream ends at a hand, the bath rises when somebody gets in
 - [ ] A character that uses all of it. That happens in [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio)
 
