@@ -44,11 +44,12 @@ def knobs():
     )
 
 
-def carcass(w, h, d, colour=CREAM, shelves=(), t=0.018):
-    """an open box, seen through its door; its front edge at z = 0, its foot at y = 0"""
+def carcass(w, h, d, colour=CREAM, shelves=(), t=0.018, panel=0):
+    """an open box, seen through its door; its front edge at z = 0, its foot at y = 0. panel: on this side, 1 or -1, a board covers it"""
     s = rbox(w - 0.002, h, 0.006, 0, "paint", (0, h / 2, -d + 0.003), only="+z", c=colour)
     for x in (-1, 1):
-        s += rbox(t, h, d, 0, "paint", (x * (w - t) / 2, h / 2, -d / 2), only="+x-x+z", c=colour)
+        seen = "+x-x+z" if x != panel else "-x+z" if x > 0 else "+x+z"
+        s += rbox(t, h, d, 0, "paint", (x * (w - t) / 2, h / 2, -d / 2), only=seen, c=colour)
     for y in (t / 2, h - t / 2, *shelves):
         s += rbox(
             w - 2 * t,
@@ -171,6 +172,11 @@ def plinth(w, d, x=0.0):
     return paint(rbox(w, 0.10, 0.015, 0, "paint", (x, 0.05, d / 2 - 0.06), only="+z"), "#5d6858")
 
 
+def side(x, h, d, out):
+    """the board at the end of a worktop, a millimetre behind the front edge of the cupboard it stands at"""
+    return rbox(0.02, h - 0.13, d - 0.03, 0, "paint", (x, 0.10 + (h - 0.13) / 2, -0.011), only=out + "+z", c=GREEN)
+
+
 def tap(high=0.24, reach=0.19):
     """a brass swan neck with a lever on its right side: (what stands, the lever)"""
     path = S.curve(
@@ -192,7 +198,7 @@ def tap(high=0.24, reach=0.19):
 def worktop_n(t):
     w, h, d = t["size"]
     z = d / 2 - 0.025
-    s = plinth(w, d) + rbox(0.02, h - 0.13, d - 0.03, 0, "paint", (-w / 2 + 0.01, 0.10 + (h - 0.13) / 2, -0.01), only="-x+z", c=GREEN)
+    s = plinth(w, d) + side(-w / 2 + 0.01, h, d, "-x")
     # the top has a hole for the basin: four plates of stone round it
     x0, x1, z0, z1, top = -0.275 - 0.25, -0.275 + 0.25, -0.02 - 0.17, -0.02 + 0.19, 0.030
     for a, b, c, e in ((-w / 2, x0, -d / 2, d / 2), (x1, w / 2, -d / 2, d / 2), (x0, x1, -d / 2, z0), (x0, x1, z1, d / 2)):
@@ -265,11 +271,11 @@ def herbs(seed):
 def worktop_e(t):
     w, h, d = t["size"]
     z, top = d / 2 - 0.025, 0.030
-    s = plinth(w, d) + rbox(0.02, h - 0.13, d - 0.03, 0, "paint", (w / 2 - 0.01, 0.10 + (h - 0.13) / 2, -0.01), only="+x+z", c=GREEN)
+    s = plinth(w, d) + side(w / 2 - 0.01, h, d, "+x")
     s += rbox(w, top, d, 0.002, "stone", (0, h - top / 2, 0), only="+y+z+x-y", grain="x", top=True)
     s += rbox(w, 0.06, 0.015, 0.002, "stone", (0, h + 0.03, -d / 2 + 0.008), grain="x")
     s += front(0.48, h - 0.13, handle=None, at=(-0.60, 0.10, z))
-    s += carcass(0.60, h - 0.13, 0.42).moved(0.54, 0.10, z)
+    s += carcass(0.60, h - 0.13, 0.42, panel=1).moved(0.54, 0.10, z)
     # oven
     s += rbox(0.60, h - 0.13 - 0.60, 0.018, 0.002, "black", (-0.06, 0.10 + 0.60 + (h - 0.73) / 2, z + 0.009), c=INK)
     for k in range(4):
@@ -363,7 +369,6 @@ def cupboards(t):
     for k in range(3):
         s += put(bottle(0.19, 0.035, BOOKS[k + 3]), 0.20 + k * 0.12, 0.47)
     half = w / 2
-    s += rbox(w, 0.006, d - 0.03, 0, "paint", (0, 0.003, -0.01), only="-y", c=GREEN)
     return {
         "": s,
         "a": front(half, h, handle="side", at=(-half / 2, 0, z), knob=half / 2 - 0.03).bent(low_knob(h)),

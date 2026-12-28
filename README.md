@@ -90,7 +90,7 @@ node --test tests/eye.test.mjs               # what a visitor sees, also of twen
 node --test tests/water.test.mjs             # streams, bath and towel; Python says the same
 node --test tests/light.test.mjs             # the light on somebody who is there
 node --test tests/seen.test.mjs              # rooms behind walls are not drawn, and nothing that can be seen is left out
-node --test tests/walls.test.mjs             # the front of the house is closed, and no two walls lie in one plane
+node --test tests/walls.test.mjs             # the front of the house is closed, and no two walls or kitchen boards lie in one plane
 node --test tests/drawing.test.mjs           # nothing is lost by the ways that save time while drawing
 node --test tests/held.test.mjs              # what somebody holds is there once: at its place or in the hand
 node --test tests/load.test.mjs              # a server that is busy, silent or has not got a file

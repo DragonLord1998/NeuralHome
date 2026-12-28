@@ -1,7 +1,7 @@
 // node --test tests/walls.test.mjs     The walls themselves, as they are in the files of the homes
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { cross, dot, sub } from '../src/math.js';
+import { cross, sub } from '../src/math.js';
 import { open } from './home.mjs';
 
 // the triangles of these parts: three corners each
@@ -61,35 +61,55 @@ test('as a model the home is open towards the eye: its front is left out', () =>
   assert.equal(home.shown(front, { eye: [0, 6, 12] }), false);
 });
 
-// such surfaces flicker: which of the two is nearer changes from point to point of the picture. Only the strips under the ceiling cross in the
-// corners, 1 cm² in the same colour
-test('no two walls lie in one plane', () => {
-  for (const name of ['flat', 'cabin']) {
-    const planes = new Map();
-    for (const t of triangles(open(name), (g) => g.thing === 'room')) {
-      const n = cross(sub(t[1], t[0]), sub(t[2], t[0])),
-        size = Math.hypot(...n),
-        axis = n.findIndex((v) => Math.abs(v) > 0.9999 * size);
-      if (size < 1e-4 || axis < 0) continue;
-      const key = `${axis}${n[axis] > 0}`,
-        flat = t.map((p) => p.filter((_, k) => k !== axis)),
-        far = dot(
-          t[0],
-          [0, 1, 2].map((k) => +(k === axis)),
-        );
-      planes.set(key, [...(planes.get(key) || []), { flat, far }]);
-    }
-    const twice = [];
-    for (const [key, list] of planes) {
-      list.sort((a, b) => a.far - b.far);
-      list.forEach((a, i) => {
-        for (let j = i + 1; j < list.length && list[j].far - a.far < 5e-4; j++) {
-          const both = common(a.flat, list[j].flat);
-          if (both > 2e-4)
-            twice.push(`${(both * 1e4).toFixed(1)} cm² along ${key} at ${a.far.toFixed(3)} near ${a.flat[0].map((v) => v.toFixed(2))}`);
-        }
-      });
-    }
-    assert.deepEqual(twice, [], name);
+// pairs of triangles that look the same way in one plane and have more than `least` square metres in common. Such surfaces flicker: which of the
+// two is nearer changes from point to point of the picture
+function inOnePlane(triangles, least) {
+  const planes = new Map(),
+    twice = [];
+  for (const t of triangles) {
+    const n = cross(sub(t[1], t[0]), sub(t[2], t[0])),
+      size = Math.hypot(...n),
+      axis = n.findIndex((v) => Math.abs(v) > 0.9999 * size);
+    if (size < 1e-4 || axis < 0) continue;
+    const key = `${axis}${n[axis] > 0}`,
+      flat = t.map((p) => p.filter((_, k) => k !== axis));
+    planes.set(key, [...(planes.get(key) || []), { flat, far: t[0][axis] }]);
   }
+  for (const [key, list] of planes) {
+    list.sort((a, b) => a.far - b.far);
+    list.forEach((a, i) => {
+      for (let j = i + 1; j < list.length && list[j].far - a.far < 5e-4; j++) {
+        const both = common(a.flat, list[j].flat);
+        if (both > least) twice.push(`${(both * 1e4).toFixed(1)} cm² along ${key} at ${a.far.toFixed(3)} near ${a.flat[0].map((v) => v.toFixed(2))}`);
+      }
+    });
+  }
+  return twice;
+}
+
+// only the strips under the ceiling cross in the corners, 1 cm² in the same colour
+test('no two walls lie in one plane', () => {
+  for (const name of ['flat', 'cabin'])
+    assert.deepEqual(
+      inOnePlane(
+        triangles(open(name), (g) => g.thing === 'room'),
+        2e-4,
+      ),
+      [],
+      name,
+    );
+});
+
+// the end of a worktop and the cupboard behind it, the bottom of a wall cupboard; only two edges of stone, 1 mm wide, are left
+test('nor do two boards of the kitchen', () => {
+  const home = open();
+  for (const name of ['worktop_n', 'worktop_e', 'cupboards'])
+    assert.deepEqual(
+      inOnePlane(
+        triangles(home, (g) => g.thing === name && !g.part),
+        15e-4,
+      ),
+      [],
+      name,
+    );
 });
