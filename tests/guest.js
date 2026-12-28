@@ -36,9 +36,10 @@ export async function createGuest(device, { format, depth, samples }) {
     return { buffer, group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] }) };
   };
   const eye = set(),
-    sun = set(),
+    suns = [set(), set()], // the home asks for two pictures: from the light and from below
     zero = [0, 0, 0, 0];
-  let at = [0, 0, 0];
+  let at = [0, 0, 0],
+    turn = 0;
   const put = (s, view, l) =>
     device.queue.writeBuffer(
       s.buffer,
@@ -61,6 +62,7 @@ export async function createGuest(device, { format, depth, samples }) {
       draw(pass, seen, eye);
     },
     cast(pass, { matrix }) {
+      const sun = suns[turn++ % 2];
       put(sun, matrix);
       draw(pass, shadow, sun);
     },

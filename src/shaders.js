@@ -6,7 +6,17 @@ export const LAMPS = 12,
   TAPS = 4,
   PART = 44, // numbers for each part of a thing: `Part` below
   SPRAY = 1200, // drops of the shower
-  DROPS = SPRAY + 160; // and those that splash up under a tap
+  DROPS = SPRAY + 160, // and those that splash up under a tap
+  SOLES = 512, // width of the picture from below that shows where somebody touches the floor
+  REACH = 1, // so many metres of it on every side of them
+  LOWS = 8; // so many of its points are one of the small picture beside it: how low somebody gets near there
+// where the dark beside a foot is looked for: places round a point, most of them close by, and 1 / height in metres that still counts there
+const HIGH = 0.14,
+  NEAR = Array.from({ length: 16 }, (_, i) => {
+    const r = 0.09 * ((i + 0.5) / 16) ** 1.3,
+      a = i * 2.39996;
+    return [((r * SOLES) / 2 / REACH) * Math.cos(a), ((r * SOLES) / 2 / REACH) * Math.sin(a), 1 / (0.068 + 0.8 * r)];
+  });
 
 // spread: metres to both sides that a place can lie; wide: the same for places on a surface; day, lamp: the brightest light; gamma: does the
 // picture want its colours ready for the screen; quilt: number of the material blankets are made of
@@ -31,6 +41,7 @@ struct Home {
   bulbs: array<vec4f, ${LAMPS}>,      // where they are
   balls: array<vec4f, ${BALLS}>,      // whoever is there, roughly: middle and radius
   panes: array<vec4f, ${PANES * 2}>,  // the windows: middle and half the height, then half the width as a way along the wall
+  touch: vec4f,                       // the picture of whoever is there from below: its middle (x, z), the height it begins at; w: so far from the middle they reach
 }
 // x: glow, softness (below 0: outdoors), daylight let in, its four lamps; y: where its light comes from, window
 // six: the light of the place where it is held now, from +x, -x, +y, -y, +z, -z; w of the first: how much of that it has instead of its own
@@ -51,6 +62,8 @@ struct Stuff { tint: vec3f, rough: f32, size: f32, metal: f32, bump: f32, sheen:
 @group(0) @binding(12) var nearer: sampler_comparison;
 @group(0) @binding(13) var views: texture_2d_array<f32>;
 @group(0) @binding(14) var shows: texture_2d_array<f32>;
+@group(0) @binding(15) var soles: texture_depth_2d;
+@group(0) @binding(16) var lows: texture_2d<f32>;
 
 struct Out {
   @builtin(position) clip: vec4f,
@@ -121,8 +134,25 @@ fn tone(x: vec3f) -> vec3f {
   let c = x * H.eye.w;
   return pow(clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14), vec3f(0.0), vec3f(1.0)), vec3f(${gamma ? '1.0 / 2.2' : '1.0'}));
 }
+// The dark where a foot, a hand or a back touches what is under it: strongest right beside them, gone after a hand's breadth, and gone when
+// they are lifted by ${HIGH * 100} cm. The picture from below knows how high the lowest point of somebody is over every place, and the small one how low
+// it gets near a place, so that most of the floor needs a single look. deep: so far they may sink in; what is lower than that lies under this
+// surface, not on it
+const NEAR = array<vec3f, ${NEAR.length}>(${NEAR.map((v) => `vec3f(${v.map((x) => x.toFixed(4)).join(', ')})`).join(', ')});
+fn touching(p: vec3f, deep: f32) -> f32 {
+  let to = vec2f(p.x - H.touch.x, H.touch.y - p.z);
+  if (max(abs(to.x), abs(to.y)) > H.touch.w) { return 1.0; }
+  let at = (to + ${REACH.toFixed(1)}) * ${(SOLES / 2 / REACH).toFixed(1)}; let up = H.touch.z - p.y;
+  if (up + ${(2 * REACH).toFixed(1)} * textureLoad(lows, vec2i(at / ${LOWS.toFixed(1)}), 0).r > ${HIGH}) { return 1.0; }
+  var dark = 0.0;
+  for (var i = 0; i < ${NEAR.length}; i++) {
+    let gap = up + ${(2 * REACH).toFixed(1)} * textureLoad(soles, vec2i(at + NEAR[i].xy), 0);
+    if (gap > -deep) { let k = clamp(1.0 - gap * NEAR[i].z, 0.0, 1.0); dark += k * k; }
+  }
+  return max(0.25, 1.0 - ${(1.2 / NEAR.length).toFixed(4)} * dark);
+}
 // the shadow of whoever is there, and the dark where they touch something
-fn under(p: vec3f, n: vec3f) -> f32 {
+fn under(p: vec3f, n: vec3f, deep: f32) -> f32 {
   var full = 1.0;
   if (H.sun.w > 0.0) {
     let q = H.shadow * vec4f(p + n * 0.006, 1.0);
@@ -145,6 +175,7 @@ fn under(p: vec3f, n: vec3f) -> f32 {
     let d = sqrt(d2);
     close *= 1.0 - 0.75 * clamp(dot(n, v) / d * 0.6 + 0.4, 0.0, 1.0) * max(min(b.w * b.w / d2, 1.0) - 0.0714, 0.0) * 1.077;
   }
+  if (n.y > 0.5) { full *= touching(p, deep); }
   return full * mix(1.0, close, 0.8);
 }
 // what lies outside: a picture for the day and one for the evening
@@ -216,7 +247,7 @@ fn look(i: Out) -> Look {
     lamp = lit(textureSampleLevel(sheetLamp, once, i.day.xy, 0.0), q.x.w);
   }
   let to = normalize(q.y.xyz - i.at);
-  let dark = under(i.at, n);
+  let dark = under(i.at, n, 0.05);
   var light = day * H.sky.rgb * q.x.z + lamp;
   if (q.six[0].w > 0.0) {
     let a = sides(n); let s = n * n;
@@ -404,7 +435,7 @@ fn shining(p: vec3f, n: vec3f, k: u32) -> vec4f {
 }
 
 // ---- blankets: points moved by this device, light from six sides ----
-struct Cover { six: array<vec4f, 6>, tint: vec4f }
+struct Cover { six: array<vec4f, 6>, tint: vec4f }                         // tint.w: it covers somebody, who is under it and not on it
 @group(1) @binding(0) var<uniform> K: Cover;
 struct Fold { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f }
 @vertex fn cover(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f) -> Fold { return Fold(H.view * vec4f(p, 1.0), p, n, uv); }
@@ -423,9 +454,23 @@ struct Fold { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(
   let light = (K.six[a.x].rgb * q.x + K.six[a.y].rgb * q.y + K.six[a.z].rgb * q.z) * mix(0.62, 1.0, smoothstep(0.0, 0.05, edge));
   let base = K.tint.rgb * mix(vec3f(1.0), cloth / max(dot(cloth, vec3f(0.333)), 0.05), 0.35) * (0.75 + 0.25 * dot(cloth, vec3f(0.333)) / 0.6);
   let nv = clamp(dot(n, v), 0.0, 1.0);
-  return vec4f(tone(base * light * under(i.at, n) + light * 0.05 * pow(1.0 - nv, 3.0)), 1.0);
+  return vec4f(tone(base * light * under(i.at, n, select(0.012, -9.0, K.tint.w > 0.5)) + light * 0.05 * pow(1.0 - nv, 3.0)), 1.0);
 }
 `;
+
+// the lowest point of somebody within a hand's breadth of every eighth place of the picture from below
+export const LOWEST = /* wgsl */ `
+@group(0) @binding(0) var soles: texture_depth_2d;
+@vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(vec2f(f32(i & 1u), f32(i >> 1u)) * 4.0 - 1.0, 0.0, 1.0);
+}
+@fragment fn lowest(@builtin(position) q: vec4f) -> @location(0) vec4f {
+  let middle = vec2i(q.xy * ${LOWS.toFixed(1)}); var low = 1.0;
+  for (var y = -28; y <= 28; y += 4) { for (var x = -28; x <= 28; x += 4) {
+    low = min(low, textureLoad(soles, clamp(middle + vec2i(x, y), vec2i(0), vec2i(${SOLES - 1})), 0));
+  } }
+  return vec4f(low, 0.0, 0.0, 0.0);
+}`;
 
 // a picture half as wide and high
 export const SMALLER = /* wgsl */ `

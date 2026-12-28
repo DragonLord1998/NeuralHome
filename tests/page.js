@@ -459,6 +459,16 @@ const check = (name, ok, more = '') => {
         both = await shot(true);
       out.seen = darker(bare, alone).reduce((a, b) => a + b);
       out.shadow = darker(both, bare);
+      // the dark line where they touch the floor: there while they stand on it, and not when they are lifted
+      out.touch = [];
+      for (const lifted of [-0.05, 0.2]) {
+        G.place([1.0, lifted, 0.9]);
+        const line = await shot(true);
+        other.touch = () => (other.frame.touch[3] = 0);
+        out.touch.push(darker(line, await shot(true)));
+        delete other.touch;
+      }
+      G.place([1.0, 0, 0.9]);
       // whoever lies down is covered, without a word about the blanket
       const c = other.blankets.find((b) => b.id === 'bed'),
         sleeper = lying(other.things.bed.uses.find((u) => u.do === 'lie').seat);
@@ -528,6 +538,11 @@ const check = (name, ok, more = '') => {
     }, recorded);
     check('somebody else is drawn in the same pass', guest.seen > 1000 && !guest.error, `${guest.seen} points ${guest.error}`);
     check('and throws a shadow', guest.shadow[0] > 300 && guest.shadow[1] < 20, `${guest.shadow[0]} points darker`);
+    check(
+      'the floor is dark where they touch it, and only there',
+      guest.touch[0][0] > 15 && guest.touch[0][0] < 1500 && guest.touch[0][1] === 0 && guest.touch[1].every((n) => n === 0),
+      JSON.stringify(guest.touch),
+    );
     check('a blanket lies on whoever is in bed', guest.blanket, `${guest.height} m above the mattress`);
     check(
       'the eye goes along to the bed',

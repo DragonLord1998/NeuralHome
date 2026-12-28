@@ -1,5 +1,5 @@
 // The graphics side of a home: its pictures, its points and its light on the card, and the order they are drawn in.
-import { BALLS, DROPS, LAMPS, PANES, PART, SMALLER, TAPS, homeShader } from './shaders.js';
+import { BALLS, DROPS, LAMPS, LOWEST, LOWS, PANES, PART, SMALLER, SOLES, TAPS, homeShader } from './shaders.js';
 
 const SHADOW = 1024; // width of the shadow picture
 const BIG = 1024,
@@ -53,7 +53,11 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       head.materials.findIndex((m) => m.name === 'linen'),
     ),
   });
-  const [module, smaller] = await Promise.all([compile(code, 'home'), compile(SMALLER, 'smaller pictures')]);
+  const [module, smaller, lowest] = await Promise.all([
+    compile(code, 'home'),
+    compile(SMALLER, 'smaller pictures'),
+    compile(LOWEST, 'lowest points'),
+  ]);
 
   // ---- pipelines ----
   const array = { viewDimension: '2d-array' };
@@ -66,8 +70,9 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       { binding: 4, visibility: F, sampler: {} },
       ...[5, 6, 7, 8, 13, 14].map((binding) => ({ binding, visibility: F, texture: array })),
       ...[9, 10].map((binding) => ({ binding, visibility: F, texture: {} })),
-      { binding: 11, visibility: F, texture: { sampleType: 'depth' } },
+      ...[11, 15].map((binding) => ({ binding, visibility: F, texture: { sampleType: 'depth' } })),
       { binding: 12, visibility: F, sampler: { type: 'comparison' } },
+      { binding: 16, visibility: F, texture: { sampleType: 'unfilterable-float' } },
     ],
   });
   const dye = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, buffer: {} }] });
@@ -168,9 +173,18 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     const layer = m.layer < 0 ? null : head.layers[m.big ? 'big' : 'small'][m.layer];
     table.set([...m.tint, m.rough, m.size, m.metal, m.bump, m.sheen, m.layer, m.big, m.kind, layer && layer.rise ? 1 : 0], k * 12);
   });
-  const map = texture({ size: [SHADOW, SHADOW], format: 'depth32float', usage: X.TEXTURE_BINDING | X.RENDER_ATTACHMENT }),
-    mapView = map.createView();
-  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2)),
+  // two pictures of whoever is there: from the light, and from below
+  const [shadowView, solesView] = [SHADOW, SOLES].map((size) =>
+    texture({ size: [size, size], format: 'depth32float', usage: X.TEXTURE_BINDING | X.RENDER_ATTACHMENT }).createView(),
+  );
+  const lowsView = texture({ size: [SOLES / LOWS, SOLES / LOWS], format: 'r32float', usage: X.TEXTURE_BINDING | X.RENDER_ATTACHMENT }).createView(),
+    lowPipe = await device.createRenderPipelineAsync({
+      layout: 'auto',
+      vertex: { module: lowest, entryPoint: 'whole' },
+      fragment: { module: lowest, entryPoint: 'lowest', targets: [{ format: 'r32float' }] },
+    }),
+    lowGroup = device.createBindGroup({ layout: lowPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: solesView }] });
+  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2 + 1)),
     uniform = buffer(U.byteLength, B.UNIFORM),
     places = buffer(Math.max(1, head.groups.length) * PART * 4, B.STORAGE);
   const resources = [
@@ -185,10 +199,12 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     await stack(pictures.smallRise, [SMALL, SMALL], 'r8unorm'),
     sheet('rgb10a2unorm', data.sheet_day),
     sheet('rgba8unorm', data.sheet_lamp),
-    mapView,
+    shadowView,
     nearer,
     await stack(pictures.views, first(pictures.views, [2, 2]), colour),
     await stack(pictures.shows, first(pictures.shows, [2, 2]), colour),
+    solesView,
+    lowsView,
   ];
   const group = device.createBindGroup({ layout, entries: resources.map((resource, binding) => ({ binding, resource })) });
   const vertex = ['pos', 'nrm', 'uv', 'col', 'day', 'lamp'].map((k) => filled(data[k], B.VERTEX)),
@@ -210,7 +226,7 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     }
     const o = covers.get(c);
     if (c.dirty) queue.writeBuffer(o.points, 0, c.mesh());
-    dyeing.set([...c.light.flatMap((v) => [...v, 0]), ...c.tint, 0]);
+    dyeing.set([...c.light.flatMap((v) => [...v, 0]), ...c.tint, c.covers ? 1 : 0]);
     queue.writeBuffer(o.light, 0, dyeing);
   };
 
@@ -252,19 +268,26 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       all(s.bulbs, LAMPS * 4);
       all(s.balls, BALLS * 4);
       all(s.panes, PANES * 8);
+      put(...s.touch);
       for (const b of s.covers) blanket(b);
       queue.writeBuffer(uniform, 0, U);
       queue.writeBuffer(places, 0, s.parts, 0, head.groups.length * PART);
     },
 
-    // others are drawn into the shadow picture by functions of theirs
-    shade(encoder, casters, matrix) {
+    // others are drawn into the shadow picture, or into the one from below, by functions of theirs
+    shade(encoder, casters, matrix, below = false) {
       const r = encoder.beginRenderPass({
         colorAttachments: [],
-        depthStencilAttachment: { view: mapView, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 },
+        depthStencilAttachment: { view: below ? solesView : shadowView, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 },
       });
-      for (const f of casters) f(r, { matrix, format: 'depth32float', size: SHADOW });
+      for (const f of casters) f(r, { matrix, format: 'depth32float', size: below ? SOLES : SHADOW, hair: !below });
       r.end();
+      if (!below) return;
+      const l = encoder.beginRenderPass({ colorAttachments: [{ view: lowsView, loadOp: 'clear', storeOp: 'store' }] });
+      l.setPipeline(lowPipe);
+      l.setBindGroup(0, lowGroup);
+      l.draw(3);
+      l.end();
     },
 
     solid(r) {

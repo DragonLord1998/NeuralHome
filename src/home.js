@@ -7,7 +7,7 @@ import { loader } from './load.js';
 import { add, cameraOf, clamp, dist, dot, level, norm, sub, turned } from './math.js';
 import { personOf } from './person.js';
 import { nearest } from './pick.js';
-import { BALLS, LAMPS, PANES, PART, TAPS } from './shaders.js';
+import { BALLS, LAMPS, PANES, PART, REACH, TAPS } from './shaders.js';
 import { Water } from './water.js';
 import { Ways } from './ways.js';
 
@@ -134,6 +134,7 @@ export class Home {
         shadow: new Float32Array(16),
         sun: [0, 1, 0],
         dark: 0,
+        touch: [0, 0, 0, 0],
         sky: [1, 1, 1],
         wall: [0.2, 0.18, 0.16],
         covers: [],
@@ -705,6 +706,7 @@ export class Home {
   shadows(encoder, frame, F, dt) {
     const casters = frame.casters || [];
     F.dark = casters.length ? 0.55 : 0;
+    this.touch(encoder, casters, F, dt);
     if (!casters.length) return;
     const middle = this.someone?.middle || [this.plan.start[0], 0.6, this.plan.start[1]],
       to = frame.light?.to || this.lightAt([middle[0], 1.2, middle[2]]).to,
@@ -714,6 +716,24 @@ export class Home {
     F.sun = this.sun;
     F.shadow = level([middle[0], 0.6, middle[2]], this.sun, 3, 6);
     this.drawing.shade(encoder, casters, F.shadow);
+  }
+
+  // Seen from below: how high whoever is there is over every place, for the dark line where they touch the floor, a seat or a bed. While they
+  // keep still the picture of before does; clothes still move a little, so it is made anew four times a second
+  touch(encoder, casters, F, dt) {
+    const at = Object.values(this.places || {});
+    if (!casters.length || !at.length) return void (F.touch[3] = 0);
+    const old = F.touch[3] && this.touched;
+    if (old && (old.age += dt) < 0.25 && casters.every((f, k) => f === old.casters[k]) && at.length === old.at.length)
+      if (at.every((p, k) => Math.hypot(p[0] - old.at[k][0], p[1] - old.at[k][1], p[2] - old.at[k][2]) < 0.002)) return;
+    this.touched = { at: at.map((p) => [p[0], p[1], p[2]]), casters: [...casters], age: 0 };
+    const low = [0, 1, 2].map((a) => Math.min(...at.map((p) => p[a]))),
+      high = [0, 2].map((a) => Math.max(...at.map((p) => p[a]))),
+      [x, y, z] = [(low[0] + high[0]) / 2, low[1] - 0.3, (low[2] + high[1]) / 2],
+      k = 1 / REACH,
+      wide = Math.max(high[0] - x, high[1] - z) + 0.25; // hands and feet go on beyond their joints, and the dark beyond these
+    F.touch = [x, z, y, Math.min(wide, REACH - 0.1)];
+    this.drawing.shade(encoder, casters, [k, 0, 0, 0, 0, 0, k / 2, 0, 0, k, 0, 0, -x * k, -z * k, (-y * k) / 2, 1], true);
   }
 
   // ---- into the render pass. Glass and water have to come after everything solid: with somebody in the room call drawSolid, then draw

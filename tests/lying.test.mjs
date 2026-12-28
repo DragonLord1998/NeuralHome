@@ -39,6 +39,7 @@ test('the blanket of a wide bed opens to the side, covers somebody, and leaves t
     'the near half of the bed is free',
   );
   assert.ok(Math.max(...heights) < b.top + 0.16, 'and it lies flat');
+  assert.ok(!b.covers, 'nobody is under it yet');
 
   const there = lying(use.seat);
   home.phase('bed', 'lie', 'loop');
@@ -46,6 +47,7 @@ test('the blanket of a wide bed opens to the side, covers somebody, and leaves t
   for (const role of ['hips', 'thigh_l', 'thigh_r', 'shin_l', 'shin_r', 'foot_l', 'foot_r'])
     assert.ok(over(there[role]) > 0.03, `${role} is covered`);
   for (const role of ['hand_l', 'hand_r']) assert.ok(over(there[role]) < 0.01, `${role} lies on it`);
+  assert.ok(b.covers, 'who is under it leaves no dark on it');
   assert.ok(Math.min(...points().map((q) => q[2])) > b.own(there.neck)[2] + 0.05, 'head and shoulders are free');
 
   home.phase('bed', 'lie', 'out');
@@ -67,6 +69,7 @@ test('on a narrow bed one lies on the blanket', () => {
   home.phase('bed_study', 'lie', 'loop');
   pass(home, 3, lying(use.seat));
   assert.ok(Math.max(...b.p.map((v, i) => Math.abs(v - made[i]))) < 0.05, 'it stays as it was');
+  assert.ok(!b.covers, 'and is darker where they touch it');
 });
 
 test('without anybody a blanket folds back over the foot of the bed', () => {

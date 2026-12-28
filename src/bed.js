@@ -34,6 +34,11 @@ export class BedBlanket extends Blanket {
     if (Math.abs(hips[0]) < this.w / 2 + 0.6 && Math.abs(hips[2]) < this.d / 2 + 0.4) this.who = { places, hips };
   }
 
+  // does it lie on somebody, or is it on its way there or from there?
+  get covers() {
+    return !!this.who && (this.mode === 'over' || (this.go < 1 && this.mode === 'open'));
+  }
+
   want(mode, seconds = 1.3) {
     if (mode === this.mode) return;
     const { who, aside, head } = this,
@@ -60,9 +65,8 @@ export class BedBlanket extends Blanket {
   step(dt, body) {
     const { who } = this;
     if (who === undefined) return super.step(dt, body);
-    const under = who && (this.mode === 'over' || (this.go < 1 && this.mode === 'open'));
     this.arms = [];
-    if (!under) return super.step(dt, null);
+    if (!this.covers) return super.step(dt, null);
     const { places } = who,
       thick = ARM * Math.hypot(...places.hips.map((v, k) => v - (places.neck || places.head || places.chest || places.hips)[k]));
     for (const [a, b] of ARMS) if (places[a] && places[b]) this.arms.push([this.own(places[a]), this.own(places[b]), thick]);
