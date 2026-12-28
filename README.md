@@ -2,6 +2,10 @@
 
 A furnished flat where everything can be used: doors, lamps, taps, drawers, beds and more.
 
+**[Open the demo](https://dragonlord1998.github.io/NeuralHome/)**. Walk through the flat, tap things to use them, change to the evening, or look at everything from above. [`?home=cabin`](https://dragonlord1998.github.io/NeuralHome/?home=cabin) shows the small cabin. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+
+[![The living room of the flat in the demo](docs/demo.webp)](https://dragonlord1998.github.io/NeuralHome/)
+
 It runs in the browser with WebGPU, needs no build step and no packages, and works without any character. For the characters of the Neural series it also holds what they need to live in it: what can be used and how, where one stands and sits, boxes for collisions, and a way finder.
 
 ```
@@ -14,7 +18,7 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 
 **Where it stands (28 December 2026):** works, online: a furnished flat, a small cabin, and an empty bright room to look at somebody. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
-## What works
+## Completed
 
 - [x] A two-bedroom flat with living room, kitchen, bathroom, entrance and balcony: 96 things, 160 uses
 - [x] Lamps, doors, windows, curtains, drawers, cupboards, oven, fridge, television and taps that work, and water that flows and fills the bath
@@ -26,7 +30,21 @@ Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap t
 - [x] Somebody who lives there: walks to a thing through doors that open in time, uses it, gets up again, and finds something to do when left alone (Python, for any character)
 - [x] Cup, book, phone, towel, broom and 18 other things lie in the hand that holds them, and the fingers close round them (Python, for any character with fingers)
 - [x] Water as others can use it: where it runs, how warm, how high it stands; a stream ends at a hand, the bath rises when somebody gets in
-- [ ] A character that uses all of it. That happens in [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio)
+
+## Planned
+
+In progress:
+
+- [ ] Soft tissue that answers to carried things, walls and soft seats; the numbers for it are there, NeuralBody does the rest
+
+Next:
+
+- [ ] Whoever falls over the television cabinet lies on the plant or pushes it away, not right through it
+- [ ] Small things on a table move when somebody falls onto them
+- [ ] Light that follows an open door or drawer
+- [ ] A window and a curtain that keep out of each other's way
+
+The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).
 
 ## Use it in your own page
 
@@ -132,15 +150,15 @@ Measured on a small laptop (Intel Core i3-8130U with its own UHD 620 graphics, C
 
 Seven repos that fit together. Each one is meant to work alone, and all of them will share one character format and one motion format.
 
-| Repo | What it does |
-| --- | --- |
-| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) | Loads a character and moves it: balance, pushes, falls, getting up, blending, gaze, touch |
-| [NeuralBody](https://github.com/DragonLord1998/NeuralBody) | Soft tissue, muscles, tendons, ribs and lungs, and how much blood and sweat reach the skin |
-| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) | How a character looks: skin, eyes, lips, nails, hair, sweat and wetness |
-| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion) | Turns text into animations that are cleaned, looped and ready to blend |
-| [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth) | Cuts, sews and simulates clothes: fabrics, zips, buttons, belts, straps, elastic |
-| **NeuralHome** (you are here) | A furnished flat where a character can use everything |
-| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio) | Puts all parts together in one app |
+| Repo | What it does | Demo |
+| --- | --- | --- |
+| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) | Loads a character and moves it: balance, pushes, falls, getting up, blending, gaze, touch | [open](https://dragonlord1998.github.io/NeuralCharacterEngine/) |
+| [NeuralBody](https://github.com/DragonLord1998/NeuralBody) | Soft tissue, muscles, tendons, ribs and lungs, and how much blood and sweat reach the skin | [open](https://dragonlord1998.github.io/NeuralBody/) |
+| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) | How a character looks: skin, eyes, lips, nails, hair, sweat and wetness | [open](https://dragonlord1998.github.io/NeuralShaders/) |
+| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion) | Turns text into animations that are cleaned, looped and ready to blend | [open](https://dragonlord1998.github.io/NeuralMotion/) |
+| [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth) | Cuts, sews and simulates clothes: fabrics, zips, buttons, belts, straps, elastic | [open](https://dragonlord1998.github.io/NeuralCloth/) |
+| **NeuralHome** (you are here) | A furnished flat where a character can use everything | [open](https://dragonlord1998.github.io/NeuralHome/) |
+| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio) | Puts all parts together in one app | [open](https://dragonlord1998.github.io/NeuralStudio/) |
 
 ## Characters
 
