@@ -18,6 +18,9 @@ THUMB = np.array([0.76, -0.46, 0.46])  # where a thumb points that is not bent, 
 SOFT = 0.35  # seconds until fingers have closed, or a thing lies differently in the hand
 FURTHER = 1.1, 0.7  # how much more the second and the third joint of a finger bend than the first
 NEAR = 1.0  # metres: from there a hand takes a thing out of its place, and puts it back
+BETTER = 0.8, 0.15  # another grip is taken when it is so much better for so many seconds, and not while a hand only passes by
+LOOK = 0.1  # seconds from one look at that to the next
+AT_IT = 0.1, 0.2  # metres: one can see how a thing is held when two hands are as far apart as it is wide, or the other hand is where it plays
 SIP = 0.16, 0.05  # metres between mouth and rim: a cup begins to tip, and is at the lips
 
 
@@ -79,6 +82,11 @@ class Hand:
         return self.wrist + self.way(at) * self.size
 
 
+def palm(hand, R, grip, x):
+    """the turn that lays a hand on its side of a thing: x is 1 on the side of +x, or -1"""
+    return least(hand.way([0, 1, 0]), R @ (grip["palms"] * np.array([-x, 1, 1])))
+
+
 ANYHOW = dict(hand="r", at=[0.075, 0.04, 0.0], of=[0.0, 0.0, 0.0], front=[0.0, 1.0, 0.0], stays="upright")
 
 
@@ -102,6 +110,8 @@ class Held:
         """character: with roles, parent, joints (in the common pose) and height, as a Character of NeuralCharacterEngine"""
         self.flat, self.character = flat, character
         self.name = self.grip = self.last = None  # what is held, how, and how it was held before
+        self.better = self.since = 0.0  # seconds for which another grip has been better, and since the last look at that
+        self.older = {}  # name of a grip: the one for older movements, see fitting()
         self.place = self.now = None  # where it lies when nobody has it, if that is near, and where it is
         self.shown, self.back = 0.0, False  # seconds since something changed; it is being put back
         self.fingers = {}  # bone: side, finger, joint
@@ -137,7 +147,7 @@ class Held:
                 return turns, places, None
             turns, places = self.close(self.grip, turns, places, 1 - u)
             return turns, places, dict(name=self.name, matrix=on_the_way(self.now, self.place, u), open=False)
-        grip = grip_of(self.flat, name, clip)
+        grip = self.fitting(dt, grip_of(self.flat, name, clip), turns, places)
         if grip is not self.grip:
             self.last, self.grip, self.shown = self.grip, grip, dt
         u = ease(self.shown / SOFT)
@@ -150,6 +160,35 @@ class Held:
         turns, places = self.comes(grip, self.now, turns, places, u)
         turns, places = self.close(grip, turns, places, u)
         return turns, places, dict(name=name, matrix=self.now, open=bool(grip.get("open")))
+
+    def fitting(self, dt, grip, turns, places):
+        """A movement may be older than the grip. Then `before` says what was different, and the one that fits the hands better is taken. That
+        shows only while they are at the thing; before and afterwards it stays as it is"""
+        if "before" not in grip:
+            return grip
+        old = self.older.setdefault(id(grip), {**grip, **grip["before"]})
+        now, other = (old, grip) if self.grip is old else (grip, old)
+        self.since += dt
+        if self.since < LOOK:
+            return now
+        dt, self.since = self.since, 0.0
+        a, b = self.misfit(now, turns, places), self.misfit(other, turns, places)
+        there = a is not None and b is not None and ("plays" not in grip or b < AT_IT[1])
+        self.better = self.better + dt if there and b < a * BETTER[0] else 0.0
+        return other if self.better > BETTER[1] else now
+
+    def misfit(self, grip, turns, places):
+        """how far the hands are from where this grip wants them, or None if two hands are not at the thing"""
+        hands = {s: Hand(self.character, turns, places, s) for s in "lr"}
+        M = self.matrix(grip, turns, places)
+        if "wide" in grip:  # how much they would have to turn
+            at = [h.place(grip["at"]) for h in hands.values()]
+            if abs(np.linalg.norm(at[0] - at[1]) - grip["wide"]) > AT_IT[0]:
+                return None
+            x = 1 if (at[0] - at[1]) @ M[:, 0] > 0 else -1
+            return sum(float(np.linalg.norm(palm(h, M[:, :3], grip, k) - np.eye(3))) for h, k in zip(hands.values(), (x, -x)))
+        other = hands["r" if grip["hand"] == "l" else "l"].place(ANYHOW["at"])
+        return float(np.linalg.norm(other - M[:, :3] @ grip["plays"] - M[:, 3]))
 
     def lies(self, name, turns, places):
         """the matrix of a thing in its place, if a hand reaches it from here"""
@@ -233,7 +272,7 @@ class Held:
             else:
                 x = 1 if side == first else -1
                 to = origin + R[:, 0] * x * grip["wide"] / 2
-                D = least(hand.way([0, 1, 0]), R @ (g["palms"] * np.array([-x, 1, 1]))) if "palms" in g else np.eye(3)
+                D = palm(hand, R, g, x) if "palms" in g else np.eye(3)
             D = between(np.eye(3), D, much)
             wrist = at[side] + (to - at[side]) * much - D @ (at[side] - hand.wrist)
             turns, places = self.arm(side, wrist, D @ hand.turn, turns, places)

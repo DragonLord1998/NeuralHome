@@ -158,6 +158,23 @@ class InTheHand(unittest.TestCase):
             many += 1
         self.assertGreater(many, 9)
 
+    def test_older_movements_keep_their_grip(self):
+        """whoever was recorded before a grip was changed holds the thing as before, and nobody else does"""
+        found = {}
+        for use in self.uses:
+            grip = grip_of(self.flat, use["holds"], use["clip"])
+            if "before" not in grip:
+                continue
+            for m in range(len(use["moments"])):
+                held = Held(self.flat, self.who)
+                turns, places = (np.array(x) for x in use["moments"][m])
+                held.step(1.0, use["holds"], use["clip"], turns, places)
+                found.setdefault(use["clip"], []).append("now" if held.grip is grip else "before")
+        for clip, which in found.items():
+            half = len(which) // 2
+            self.assertEqual(which, ["now"] * half + ["before"] * half, clip)
+        self.assertEqual(set(found), {"bed_read", "ukulele_play"})
+
     def test_a_brush_is_at_the_hair(self):
         for use, m, turns, places, M in self.each("brush"):
             middle = self.eyes(places) + turns[self.who.roles["head"]] @ [0, 0.02, -0.075]

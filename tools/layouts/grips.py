@@ -118,16 +118,17 @@ GRIPS = {
         palms=[0.45, 0, 0.89],
         fingers=fingers([-0.2, 0, -0.6], [0.1, 0.1]),
     ),
-    # in bed the palms look away: it leans on the backs of the hands
+    # before: in older movements the palms look away, and it leans on the backs of the hands
     "book bed_read": dict(
         hand="both",
         of=[0, 0.06, 0.037],
-        at=[0.075, -0.013, 0.016],
+        at=[0.075, 0.026, 0],
         stays="reads",
         open=True,
         wide=0.175,
-        palms=[0.1, -0.15, -0.98],
-        fingers=fingers([0.7, 0.2, 0], [0.45, 0]),
+        palms=[0.45, 0, 0.89],
+        fingers=fingers([-0.2, 0, -0.6], [0.1, 0.1]),
+        before=dict(at=[0.075, -0.013, 0.016], palms=[0.1, -0.15, -0.98], fingers=fingers([0.7, 0.2, 0], [0.45, 0])),
     ),
     "kettle": dict(
         hand="r",
@@ -199,10 +200,17 @@ GRIPS = {
     "ukulele": dict(
         hand="l",
         of=[0, 0.46, 0.045],
-        at=[0.103, 0.062, 0.02],
-        up=[-0.72, -0.129, 0.676],
-        front=[0.448, -0.838, 0.289],
-        fingers=fingers([0.903, 0.011, -0.17], [1.078, 1.255], [0.494, 0.286], [0.662, 0.297], [0.394, 0.368]),
+        at=[0.085, 0.034, 0],
+        up=[0, 0, 1],
+        front=[0.87, -0.5, 0],
+        plays=[0, 0.158, 0.04],
+        fingers=fingers([-0.2, 0, -0.3], [1.3, 0.3], [1.3, 0.3], [1.3, 0.15], [1.0, 0.3]),
+        before=dict(
+            at=[0.103, 0.062, 0.02],
+            up=[-0.72, -0.129, 0.676],
+            front=[0.448, -0.838, 0.289],
+            fingers=fingers([0.903, 0.011, -0.17], [1.078, 1.255], [0.494, 0.286], [0.662, 0.297], [0.394, 0.368]),
+        ),
     ),
     "box": dict(
         hand="both", of=[0, 0, 0.12], at=[0.075, 0.026, 0], stays="upright", wide=0.3, palms=[1, 0, 0], fingers=fingers([-0.2, 0, -0.6], [0.1, 0.1])
