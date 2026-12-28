@@ -69,7 +69,7 @@ Light is kept as the square root of its strength; the strongest value stands for
 
 The header:
 
-- `groups`: a row for each part: room, thing, part, first point, first index, number of indices of its solid and of its clear triangles, then the lowest and the highest corner of its box. Parts are drawn as they are at 0. The room `props` holds what appears only in somebody's hand, each in its own frame: tools such as a brush, and as part `open` the open form of a thing, such as a book that is read. A part of a thing with the name of one of these tools, such as `knife` of the chopping board, is that tool at its place, and it is not drawn while the tool is held. The part `screen` of a bath is its glass with the frame; it is not drawn for an eye above the bath.
+- `groups`: a row for each part: room, thing, part, first point, first index, number of indices of its solid and of its clear triangles, then the lowest and the highest corner of its box. Parts are drawn as they are at 0. The room `props` holds what appears only in somebody's hand, each in its own frame: tools such as a brush, and as part `open` the open form of a thing, such as a book that is read. A part of a thing with the name of one of these tools, such as `knife` of the chopping board, is that tool at its place, and it is not drawn while the tool is held. The part `screen` of a bath is its glass with the frame; it is not drawn for an eye above the bath. The part `front` of the balcony's `room` is the outside of the house; it is not drawn while one looks at the home as a model.
 - `arrays`: name, type, first byte (after the header), length.
 - `lamps`: `id`, `at`, `colour`. `slots`: which four of them matter in each room.
 - `probe`: `n` (places along x, y, z), `at` (the first), `step`.

@@ -428,9 +428,9 @@ export class Home {
     return !boxes || kind === 'plant' || boxes.some((b) => inBox(b, eye, near));
   }
 
-  // as a model: what hangs on a wall between the eye and the rooms is left away, and so is what hangs from the ceiling
+  // as a model: the front of the house is left away, what hangs on a wall between the eye and the rooms, and what hangs from the ceiling
   shownModel(g, eye) {
-    if (g.thing === 'room') return true;
+    if (g.thing === 'room') return g.part !== 'front';
     const mid = g.lo.map((v, i) => (v + g.hi[i]) / 2),
       box = this.rooms[g.room]?.box,
       kind = this.things[g.thing]?.kind;

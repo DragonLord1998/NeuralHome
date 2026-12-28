@@ -4,7 +4,7 @@ runs on the processor, which is enough for one room, or for the few things that 
 
     python tools/bake.py meshes.npz light.npz [rays]
     python tools/bake.py meshes.npz light.npz [rays] --keep old_meshes.npz old_light.npz [thing ...]     only what is new, and these things
-                                             (`sofa`, or `hall/room` for the walls and the floor of the hall)
+                                             (`sofa`, `bedroom` for all that is in it, or `hall/room` for the walls and the floor of the hall)
     python tools/bake.py meshes.npz --look picture.png x y z  tx ty tz  [day|evening]"""
 
 import math
@@ -444,7 +444,7 @@ class Known:
             self.sheet[self.key(old, q)], k = slice(k, k + q[4] * q[5]), k + q[4] * q[5]
 
     def asked(self, part):
-        return str(part[1]) in self.again or f"{part[0]}/{part[1]}" in self.again
+        return any(str(q) in self.again for q in (part[0], part[1], f"{part[0]}/{part[1]}"))
 
     def key(self, d, q):
         """a sheet by its part, its corner and its sides"""
@@ -527,12 +527,9 @@ def bake(path, to, rays, keep=(), again=()):
     gx, gy, gz = air_grid()
     g = np.stack(np.meshgrid(gx, gy, gz, indexing="ij"), -1).reshape(-1, 3) - [SU, 0, SV]
     six = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float)
-    if known:
-        c, e = known.light["probe_day"], known.light["probe_lamp"]
-    else:
-        pp, nn = np.repeat(g, 6, 0), np.tile(six, (len(g), 1))
-        c, e, z = run(S, pp, nn, outdoors(pp), (), max(64, rays // 2))
-        c = c + z
+    pp, nn = np.repeat(g, 6, 0), np.tile(six, (len(g), 1))
+    c, e, z = run(S, pp, nn, outdoors(pp), (), max(64, rays // 2))
+    c = c + z
     np.savez_compressed(
         to,
         day=day,

@@ -67,7 +67,7 @@ def room_shell(room):
     s += floor
     if room in L.OUTDOOR:
         s += rbox(u1 - u0, 0.16, 0.04, 0.003, "plaster_out", ((u0 + u1) / 2, -0.082, v1 + 0.02), c="#d9d0c2")
-        return s + outside()
+        return s
     s += plate(u1 - u0, v1 - v0, "ceiling", ((u0 + u1) / 2, L.CEILING, (v0 + v1) / 2), up=(0, -1, 0), flat=0.05)
     colour = L.LOOK[room]["wall"]
     for name, put, length, along, at, axis in sides(room):
@@ -162,22 +162,28 @@ def thresholds():
             one += plate(hi - lo, 0.10, "oak", ((lo + hi) / 2, 0.0005, at), flat=0.04)
             one += paint(rbox(hi - lo, 0.02, 0.13, 0.004, "white", ((lo + hi) / 2, L.WIDE_TOP, at), only="-y+z-z", cell=0.4), WHITE)
         for lo, hi, at in gaps:
-            for u in [q for q, inner in ((lo - 0.01, lo > ends[0]), (hi + 0.01, hi < ends[1])) if inner]:
-                one += paint(rbox(0.02, L.WIDE_TOP, 0.13, 0.004, "white", (u, L.WIDE_TOP / 2, at), only="+x-x+z-z", cell=0.4), WHITE)
-        for (_, a, at), (b, _, other) in zip(gaps, gaps[1:]):
-            if at == other and 0 < b - a < 0.3:  # the end of the wall between two openings side by side
-                colour = L.LOOK[L.ROOMS[0][0]]["wall"]
-                one += rbox(b - a - 0.01, L.WIDE_TOP, 0.10, 0, "white", ((a + b) / 2, L.WIDE_TOP / 2, at), only="+z-z", c=colour)
+            # a board on the end of a wall stands a little in front of it: the walls of the rooms end in the same plane
+            for u in [q for q, inner in ((lo - 0.005, lo > ends[0]), (hi + 0.005, hi < ends[1])) if inner]:
+                one += paint(rbox(0.016, L.WIDE_TOP, 0.13, 0.004, "white", (u, L.WIDE_TOP / 2, at), only="+x-x+z-z", cell=0.4), WHITE)
         s += one if level else Shape([dict(p, v=p["v"][:, [2, 1, 0]], n=p["n"][:, [2, 1, 0]], f=p["f"][:, ::-1]) for p in one.pieces])
     return s
 
 
 def outside():
-    """the front of the house above and beside a door to the balcony"""
+    """the front of the house with holes for its windows and doors, seen from the balcony"""
     s = Shape()
-    for a, b, y0, y1 in L.FACADE["plates"] if L.FACADE else ():
-        s += plate(b - a, y1 - y0, "plaster_out", ((a + b) / 2, (y0 + y1) / 2, L.FACADE["at"]), up=(0, 0, 1), flat=0.08)
-    return s
+    if not L.FACADE:
+        return s
+    wall, (u, end), low, high = (L.FACADE[k] for k in ("wall", "ends", "low", "high"))
+    at = next(w[1][1] + w[3] / 2 for w in L.WALLS if w[0] == wall)
+    piece = lambda a, b, y0, y1: plate(b - a, y1 - y0, "plaster_out", ((a + b) / 2, (y0 + y1) / 2, at), up=(0, 0, 1), flat=0.08)
+    for _, _, middle, wide, sill, top, *_ in sorted((o for o in L.OPENINGS if o[1] == wall), key=lambda o: o[2]):
+        a, b = middle - wide / 2, middle + wide / 2
+        s += piece(u, a, low, high) + piece(a, b, top, high)
+        if sill > 0:  # what is under a door is hidden by the balcony
+            s += piece(a, b, low, sill)
+        u = b
+    return s + piece(u, end, low, high)
 
 
 # ---------------------------------------------------------------- frames, doors, windows; each in its own frame: x along the wall, z to the room it belongs to

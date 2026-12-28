@@ -4,7 +4,8 @@
 
 plan.py (rooms, uses, walking grid) -> meshes.py (furniture) -> bake.py, mend.py, even.py (light) -> pack.py (one file for the page).
 The results are home/<layout>.json and home/<layout>.bin; what lies between goes into the work folder. --keep: light that was worked out
-before is kept, only new points are looked at, which makes small changes quick. --again thing ...: these things in any case."""
+before is kept, only new points are looked at, which makes small changes quick. --again thing ...: these things or rooms in any case, for
+what is new may change the light round it."""
 
 import argparse
 import os

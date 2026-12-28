@@ -70,8 +70,8 @@ TILED = dict(
     ),
     kitchen=dict(north=(0.97, 1.45, None, "splash"), east=(0.97, 1.45, 2.33, "splash")),
 )
-# the front of the house beside and above the balcony door: from, to, low, high; and where it stands
-FACADE = dict(at=8.25, plates=[(4.0, 5.2, -0.1, 3.2), (8.2, 9.4, -0.1, 3.2), (5.2, 8.2, 2.25, 3.2)])
+# the front of the house as one sees it from the balcony: which wall, from, to, low, high. It goes on far below: one looks down beside the balcony
+FACADE = dict(wall="south", ends=(-0.25, 9.4), low=-6.0, high=3.2)
 
 # ---------------------------------------------------------------- living hall
 SOFA = 4.38  # front edge of the sofa

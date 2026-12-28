@@ -124,9 +124,7 @@ fn placed(k: u32, pos: vec4u, normal: vec4f, colour: vec4f) -> Point {
   }
   var clip = H.view * vec4f(p, 1.0);
   if (normal.w > 0.5) {
-    let behind = dot(normal.xyz, H.eye.xyz - p) < 0.0;                     // a wall seen from behind is not there,
-    let front = q.x.y < 0.0 && H.ahead.w > 0.5 && abs(normal.y) < 0.5;     // nor the front of the house while one looks at the home as a model
-    if (behind || front) { clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+    if (dot(normal.xyz, H.eye.xyz - p) < 0.0) { clip = vec4f(2.0, 2.0, 2.0, 1.0); } // a wall seen from behind is not there
   }
   return Point(p, n, clip);
 }

@@ -81,6 +81,8 @@ def main(scene, file):
             glaring += glare(v, n, new, a[~good])
     done += open_doors(new, g, [tuple(map(str, k)) for k in s["groups"]])
     out = {k: q[k] for k in q.files}
+    fresh = out.pop("fresh", np.ones(len(v), bool))  # what was kept from before has been through this already
+    new[~fresh] = light[~fresh]
     d = q["day"].shape[1]
     print(
         f"{int(thin.sum())} points on narrow faces, {done} take the light beside them, changed by {np.abs(new[:, :d] - light[:, :d]).mean(1)[thin].mean():.3f} on average; {glaring} no longer glare"

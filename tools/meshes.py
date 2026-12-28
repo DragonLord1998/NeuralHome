@@ -87,6 +87,8 @@ def makers():
     for room, *_ in L.ROOMS:
         yield room, "room", "", shell.room_shell(room).moved(-su, 0, -sv)
     yield L.ROOMS[0][0], "room", "", shell.thresholds().moved(-su, 0, -sv)
+    if L.FACADE:
+        yield L.OUTDOOR[0], "room", "front", shell.outside().moved(-su, 0, -sv)
     rooms = {o[0]: o[7] for o in L.OPENINGS}
     for name, part, s in shell.openings():
         if s.pieces:

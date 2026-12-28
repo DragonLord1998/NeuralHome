@@ -11,6 +11,7 @@ import warp as wp
 import bake as B
 
 FAR = (0.25, 0.5, 0.8)
+CRACK = 0.02  # so little light comes through a crack
 
 
 def middle(d):
@@ -35,8 +36,10 @@ def mend(scene, light, rays=192):
     inner = (d["flag"] & 1) > 0
     moving = S.moving()
     balcony = np.isin(room, B.L.OUTDOOR).astype(np.float32)
-    fresh = q.pop("fresh", np.ones(len(v), bool))
-    dark = lambda: fresh & (q["day"].mean(1) + q["lamp"].sum(1) < B.DEAD) & (room != "props") & (d["flat"] == 0)
+    fresh = q.get("fresh", np.ones(len(v), bool))
+    # the boards along the floor and the ceiling end inside of each other in the corners, where a little light comes through the cracks
+    least = np.where(np.array([g[1] == "room" for g in S.groups])[d["g"]], CRACK, B.DEAD)
+    dark = lambda: fresh & (q["day"].mean(1) + q["lamp"].sum(1) < least) & (room != "props") & (d["flat"] == 0)
     for far in FAR:
         for behind, away in ((False, ()), (True, moving)):
             no = np.flatnonzero(dark() & (inner == behind))
