@@ -69,3 +69,9 @@ export function cameraOf(m) {
   const eye = [0, 1, 2].map((i) => x.way[i] * x.off + y.way[i] * y.off + z.way[i] * z.off);
   return { eye, right: x.way, up: y.way, ahead: z.way };
 }
+
+// is a place in a box of the plan, or closer to it than m?
+export const inBox = ([x, y, z, wide, high, deep, turn], p, m = 0) => {
+  const [u, v, c, s] = [p[0] - x, p[2] - z, Math.cos(turn), Math.sin(turn)];
+  return Math.abs(p[1] - y) < high / 2 + m && Math.abs(c * u - s * v) < wide / 2 + m && Math.abs(s * u + c * v) < deep / 2 + m;
+};

@@ -14,5 +14,5 @@ export function open(name = 'flat') {
     head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))),
     types = { Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array },
     data = Object.fromEntries(head.arrays.map(([k, type, at, n]) => [k, new types[type](raw, 4 + long + at, n)]));
-  return new Home(plan, head, data, { ready() {}, shade() {}, destroy() {} });
+  return new Home(plan, head, data, { ready() {}, shade() {}, below() {}, destroy() {} });
 }

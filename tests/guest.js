@@ -36,7 +36,7 @@ export async function createGuest(device, { format, depth, samples }) {
     return { buffer, group: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] }) };
   };
   const eye = set(),
-    suns = [set(), set()], // the home asks for two pictures: from the light and from below
+    suns = [set(), set(), set()], // the home asks for up to three pictures: from the light, and one or two from below
     zero = [0, 0, 0, 0];
   let at = [0, 0, 0],
     turn = 0;
@@ -62,7 +62,7 @@ export async function createGuest(device, { format, depth, samples }) {
       draw(pass, seen, eye);
     },
     cast(pass, { matrix }) {
-      const sun = suns[turn++ % 2];
+      const sun = suns[turn++ % 3];
       put(sun, matrix);
       draw(pass, shadow, sun);
     },

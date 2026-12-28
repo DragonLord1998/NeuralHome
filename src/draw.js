@@ -82,9 +82,10 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       { binding: 4, visibility: F, sampler: {} },
       ...[5, 6, 7, 8, 13, 14].map((binding) => ({ binding, visibility: F, texture: array })),
       ...[9, 10].map((binding) => ({ binding, visibility: F, texture: {} })),
-      ...[11, 15].map((binding) => ({ binding, visibility: F, texture: { sampleType: 'depth' } })),
+      { binding: 11, visibility: F, texture: { sampleType: 'depth' } },
+      { binding: 15, visibility: F, texture: { sampleType: 'depth', ...array } },
       { binding: 12, visibility: F, sampler: { type: 'comparison' } },
-      { binding: 16, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 16, visibility: F, texture: { sampleType: 'unfilterable-float', ...array } },
     ],
   });
   const dye = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, buffer: {} }] });
@@ -195,18 +196,20 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       k * 12,
     );
   });
-  // two pictures of whoever is there: from the light, and from below
-  const [shadowView, solesView] = [SHADOW, SOLES].map((size) =>
-    texture({ size: [size, size], format: 'depth32float', usage: X.TEXTURE_BINDING | X.RENDER_ATTACHMENT }).createView(),
-  );
-  const lowsView = texture({ size: [SOLES / LOWS, SOLES / LOWS], format: 'r32float', usage: X.TEXTURE_BINDING | X.RENDER_ATTACHMENT }).createView(),
+  // pictures of whoever is there: one from the light, and two from below, of all of them and of what is above a table
+  const drawn = (size, format, layers = 1) => texture({ size: [size, size, layers], format, usage: X.TEXTURE_BINDING | X.RENDER_ATTACHMENT }),
+    layersOf = (t) => [0, 1].map((k) => t.createView({ dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 }));
+  const shadowView = drawn(SHADOW, 'depth32float').createView(),
+    soles = drawn(SOLES, 'depth32float', 2),
+    lows = drawn(SOLES / LOWS, 'r32float', 2),
+    [solesViews, lowsViews] = [soles, lows].map(layersOf),
     lowPipe = await device.createRenderPipelineAsync({
       layout: 'auto',
       vertex: { module: lowest, entryPoint: 'whole' },
       fragment: { module: lowest, entryPoint: 'lowest', targets: [{ format: 'r32float' }] },
     }),
-    lowGroup = device.createBindGroup({ layout: lowPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: solesView }] });
-  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2 + 3 + CELLS ** 3 / 8)),
+    lowGroups = solesViews.map((resource) => device.createBindGroup({ layout: lowPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource }] }));
+  const U = new Float32Array(16 * 2 + 4 * (4 + 10 + TAPS * 2 + LAMPS * 2 + BALLS + PANES * 2 + 4 + CELLS ** 3 / 8)),
     whole = new Uint32Array(U.buffer), // the same, for whole numbers
     uniform = buffer(U.byteLength, B.UNIFORM),
     places = buffer(Math.max(1, head.groups.length) * PART * 4, B.STORAGE);
@@ -226,8 +229,8 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     nearer,
     await stack(pictures.views, first(pictures.views, [2, 2]), colour),
     await stack(pictures.shows, first(pictures.shows, [2, 2]), colour),
-    solesView,
-    lowsView,
+    soles.createView({ dimension: '2d-array' }),
+    lows.createView({ dimension: '2d-array' }),
   ];
   const group = device.createBindGroup({ layout, entries: resources.map((resource, binding) => ({ binding, resource })) });
   const vertex = ['pos', 'nrm', 'uv', 'col', 'day', 'lamp'].map((k) => filled(data[k], B.VERTEX)),
@@ -252,6 +255,15 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
     if (c.dirty) queue.writeBuffer(o.points, 0, c.mesh());
     dyeing.set([...c.light.flatMap((v) => [...v, 0]), ...c.tint, c.covers ? 1 : 0, ...(c.covers ? c.hands : [0, 0, 0, 1, 0, 0, 0, 1])]);
     queue.writeBuffer(o.light, 0, dyeing);
+  };
+
+  const cast = (encoder, casters, view, how) => {
+    const r = encoder.beginRenderPass({
+      colorAttachments: [],
+      depthStencilAttachment: { view, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 },
+    });
+    for (const f of casters) f(r, { ...how, format: 'depth32float' });
+    r.end();
   };
 
   let state = null;
@@ -298,26 +310,25 @@ export async function createDrawing(device, { format, depth, samples }, { head, 
       put(...s.near);
       whole.set(s.cells, at);
       at += s.cells.length;
-      put(...s.touch);
+      put(...s.touch, ...s.table);
       for (const b of s.covers) blanket(b);
       queue.writeBuffer(uniform, 0, U);
       queue.writeBuffer(places, 0, s.parts, 0, head.groups.length * PART);
     },
 
-    // others are drawn into the shadow picture, or into the one from below, by functions of theirs
-    shade(encoder, casters, matrix, below = false) {
-      const r = encoder.beginRenderPass({
-        colorAttachments: [],
-        depthStencilAttachment: { view: below ? solesView : shadowView, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 },
-      });
-      for (const f of casters) f(r, { matrix, format: 'depth32float', size: below ? SOLES : SHADOW, hair: !below });
+    // others are drawn into the shadow picture by functions of theirs,
+    shade(encoder, casters, matrix) {
+      cast(encoder, casters, shadowView, { matrix, size: SHADOW, hair: true });
+    },
+
+    // and into the ones from below: 0 all of them, 1 what is above a table
+    below(encoder, casters, matrix, k) {
+      cast(encoder, casters, solesViews[k], { matrix, size: SOLES, hair: false });
+      const r = encoder.beginRenderPass({ colorAttachments: [{ view: lowsViews[k], loadOp: 'clear', storeOp: 'store' }] });
+      r.setPipeline(lowPipe);
+      r.setBindGroup(0, lowGroups[k]);
+      r.draw(3);
       r.end();
-      if (!below) return;
-      const l = encoder.beginRenderPass({ colorAttachments: [{ view: lowsView, loadOp: 'clear', storeOp: 'store' }] });
-      l.setPipeline(lowPipe);
-      l.setBindGroup(0, lowGroup);
-      l.draw(3);
-      l.end();
     },
 
     solid(r) {

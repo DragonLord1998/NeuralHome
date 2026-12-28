@@ -4,8 +4,8 @@ import { BedBlanket } from './bed.js';
 import { Cushions, surfaces } from './cushion.js';
 import { createDrawing } from './draw.js';
 import { loader } from './load.js';
-import { add, cameraOf, clamp, dist, dot, level, norm, sub, turned } from './math.js';
-import { near, personOf } from './person.js';
+import { add, cameraOf, clamp, dist, dot, inBox, level, norm, sub, turned } from './math.js';
+import { near, personOf, tableOverLegs } from './person.js';
 import { nearest } from './pick.js';
 import { corners, Seen } from './seen.js';
 import { BALLS, CELLS, LAMPS, PANES, PART, REACH, TAPS } from './shaders.js';
@@ -17,6 +17,7 @@ const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
   WINGED = ['window', 'curtain'], // both sides go together
   ONE_SWITCH = ['lamp', 'tv', 'switch', 'fan'], // touched anywhere, their switch is meant
   FAST = { switch: 16, tap: 9 }, // how quickly parts go to where they belong; everything else like something with weight
+  NOWHERE = [0, 0, 1e9, 0], // the picture of somebody from below, when there is none
   FOLLOWS = 6, // 1 / seconds: how quickly the light on somebody, and on what they hold, becomes that of the place where they are now
   bright = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 
@@ -105,6 +106,8 @@ export class Home {
       lo: g.slice(7, 10),
       hi: g.slice(10, 13),
     }));
+    this.boxes = plan.things.flatMap((t) => t.boxes || []);
+    this.below = [null, null]; // the last pictures of whoever is there from below: { at, casters, age, place }
     this.blankets = plan.things.filter((t) => t.cover).map((t) => new BedBlanket(t));
     this.cushions = new Cushions(this);
     this.openings = plan.openings.filter((o) => o.kind !== 'window').map(openingBox);
@@ -138,7 +141,8 @@ export class Home {
         dark: 0,
         cells: new Uint32Array(CELLS ** 3 / 2),
         near: [0, 0, 0, 0, 0, 0, 0, 0],
-        touch: [0, 0, 0, 0],
+        touch: NOWHERE,
+        table: NOWHERE,
         sky: [1, 1, 1],
         wall: [0.2, 0.18, 0.16],
         covers: [],
@@ -733,22 +737,35 @@ export class Home {
     this.drawing.shade(encoder, casters, F.shadow);
   }
 
-  // Seen from below: how high whoever is there is over every place, for the dark line where they touch the floor, a seat or a bed. While they
-  // keep still the picture of before does; clothes still move a little, so it is made anew four times a second
+  // Seen from below: how high whoever is there is over every place, for the dark line where they touch the floor, a seat or a bed. Legs under a
+  // table hide the hands on it, so there is a second picture then of what is above the table
   touch(encoder, casters, F, dt) {
-    const at = Object.values(this.places || {});
-    if (!casters.length || !at.length) return void (F.touch[3] = 0);
-    const old = F.touch[3] && this.touched;
-    if (old && (old.age += dt) < 0.25 && casters.every((f, k) => f === old.casters[k]) && at.length === old.at.length)
-      if (at.every((p, k) => Math.hypot(p[0] - old.at[k][0], p[1] - old.at[k][1], p[2] - old.at[k][2]) < 0.002)) return;
-    this.touched = { at: at.map((p) => [p[0], p[1], p[2]]), casters: [...casters], age: 0 };
+    const at = casters.length ? Object.values(this.places || {}) : [],
+      table = at.length ? tableOverLegs(this.someone, this.boxes) - 0.04 : Infinity,
+      [above, others] = [at.filter((p) => p[1] > table), at.filter((p) => p[1] <= table)];
+    F.touch = this.fromBelow(0, others, encoder, casters, dt);
+    F.table = this.fromBelow(1, above, encoder, casters, dt, table);
+  }
+
+  // Draws one of the two, for these joints, and gives its middle (x, z), the height it begins at, and how far from the middle it counts. While
+  // they keep still the picture of before does; clothes still move a little, so it is made anew four times a second
+  fromBelow(k, at, encoder, casters, dt, from) {
+    const old = this.below[k];
+    if (!at.length) {
+      this.below[k] = null;
+      return NOWHERE;
+    }
+    if (old && (old.age += dt) < 0.25 && casters.every((f, i) => f === old.casters[i]) && at.length === old.at.length)
+      if (at.every((p, i) => Math.hypot(p[0] - old.at[i][0], p[1] - old.at[i][1], p[2] - old.at[i][2]) < 0.002)) return [...old.place];
     const low = [0, 1, 2].map((a) => Math.min(...at.map((p) => p[a]))),
       high = [0, 2].map((a) => Math.max(...at.map((p) => p[a]))),
-      [x, y, z] = [(low[0] + high[0]) / 2, low[1] - 0.3, (low[2] + high[1]) / 2],
-      k = 1 / REACH,
-      wide = Math.max(high[0] - x, high[1] - z) + 0.25; // hands and feet go on beyond their joints, and the dark beyond these
-    F.touch = [x, z, y, Math.min(wide, REACH - 0.1)];
-    this.drawing.shade(encoder, casters, [k, 0, 0, 0, 0, 0, k / 2, 0, 0, k, 0, 0, -x * k, -z * k, (-y * k) / 2, 1], true);
+      [x, y, z] = [(low[0] + high[0]) / 2, from ?? low[1] - 0.3, (low[2] + high[1]) / 2],
+      s = 1 / REACH,
+      wide = Math.max(high[0] - x, high[1] - z) + 0.25, // hands and feet go on beyond their joints, and the dark beyond these
+      place = [x, z, y, Math.min(wide, REACH - 0.1)];
+    this.below[k] = { at: at.map((p) => [p[0], p[1], p[2]]), casters: [...casters], age: 0, place };
+    this.drawing.below(encoder, casters, [s, 0, 0, 0, 0, 0, s / 2, 0, 0, s, 0, 0, -x * s, -z * s, (-y * s) / 2, 1], k);
+    return place;
   }
 
   // ---- into the render pass. Glass and water have to come after everything solid: with somebody in the room call drawSolid, then draw
@@ -822,11 +839,6 @@ export class Home {
   }
 }
 
-// is a place in a box of the plan, or closer to it than m?
-const inBox = ([x, y, z, wide, high, deep, turn], p, m = 0) => {
-  const [u, v, c, s] = [p[0] - x, p[2] - z, Math.cos(turn), Math.sin(turn)];
-  return Math.abs(p[1] - y) < high / 2 + m && Math.abs(c * u - s * v) < wide / 2 + m && Math.abs(s * u + c * v) < deep / 2 + m;
-};
 const over = ({ at, turn, size }, p) => inBox([at[0], p[1], at[2], size[0], 1, size[2], turn], p);
 const within = (b, p, m = 0) => p[0] > b[0] - m && p[0] < b[2] + m && p[2] > b[1] - m && p[2] < b[3] + m;
 

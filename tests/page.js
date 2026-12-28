@@ -500,6 +500,18 @@ const check = (name, ok, more = '') => {
         out.touch.push(darker(line, await shot(true)));
         delete other.touch;
       }
+      // and so are hands on a table, although the legs are under it: the lower ball of the guest is under the table, the upper one touches it
+      const { sitting } = await import('/tests/somebody.js'),
+        [x, , z, , , deep] = other.things.dining_table.boxes[0],
+        diner = sitting([x, 0.45, z + deep / 2 + 0.15, Math.PI], 0.77);
+      T.at([x - 1.2, z + 1.5], [x, 0.75, z]);
+      G.place([x, 0.1, z + 0.1]);
+      const boxes = other.boxes,
+        dining = await shot(diner);
+      other.boxes = [];
+      out.table = darker(dining, await shot(diner));
+      other.boxes = boxes;
+      T.at([-0.6, 0.0], [1.0, 0.3, 0.4]);
       G.place([1.0, 0, 0.9]);
       // whoever lies down is covered, without a word about the blanket
       const c = other.blankets.find((b) => b.id === 'bed'),
@@ -574,6 +586,11 @@ const check = (name, ok, more = '') => {
       'the floor is dark where they touch it, and only there',
       guest.touch[0][0] > 15 && guest.touch[0][0] < 1500 && guest.touch[0][1] === 0 && guest.touch[1].every((n) => n === 0),
       JSON.stringify(guest.touch),
+    );
+    check(
+      'and a table under a hand, with the legs below it',
+      guest.table[0] > 15 && guest.table[0] < 1500 && guest.table[1] === 0,
+      String(guest.table),
     );
     check('a blanket lies on whoever is in bed', guest.blanket, `${guest.height} m above the mattress`);
     check(

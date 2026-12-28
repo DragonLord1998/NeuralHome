@@ -1,7 +1,7 @@
 // Somebody in the home, roughly: balls that press into cushions and throw a soft shadow, rods a blanket lies on, and the solid body that
 // water meets.
 // places: { hips: [x, y, z], chest: [...], head: [...], ... } by the roles of the Neural series; what is missing is left out.
-import { add, clamp, dist, norm, sub } from './math.js';
+import { add, clamp, dist, inBox, norm, sub } from './math.js';
 import { CELLS } from './shaders.js';
 
 // role, radius, as parts of the distance from hips to neck (about half a metre on an adult)
@@ -61,6 +61,26 @@ export function personOf(places) {
       })),
     ],
   };
+}
+
+// The height of a table that a hand of theirs is on, or a little above, while a leg of theirs is under it: seen from below the leg hides the
+// hand there. Infinity when there is none. boxes: x, y, z of the middle, width, height, depth, turn
+const LEG = /^(thigh|shin|foot)/,
+  ALONG = [0, 0.25, 0.5, 0.75, 1];
+export function tableOverLegs(someone, boxes) {
+  if (!someone) return Infinity;
+  const legs = someone.solid.filter((s) => LEG.test(s.role)),
+    hands = someone.solid.filter((s) => /^hand/.test(s.role)),
+    along = (s, u) => s.from.map((v, i) => v + (s.to[i] - v) * u);
+  const legsUnder = (p, top) =>
+    legs.some((leg) => ALONG.map((u) => along(leg, u)).some((q) => q[1] < top && Math.hypot(q[0] - p[0], q[2] - p[2]) < leg.radius + 0.1));
+  let table = Infinity;
+  for (const p of hands.flatMap((hand) => ALONG.map((u) => along(hand, u))))
+    for (const b of boxes) {
+      const top = b[1] + b[4] / 2;
+      if (top < table && p[1] > top - 0.05 && p[1] < top + 0.25 && inBox(b, [p[0], b[1], p[2]]) && legsUnder(p, top)) table = top;
+    }
+  return table;
 }
 
 // How far the balls of somebody keep light off, as part of their radius (`under` in shaders.js), and a list of the ones that reach a place: the

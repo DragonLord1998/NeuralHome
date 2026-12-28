@@ -51,6 +51,7 @@ struct Home {
   low: vec4f, cell: vec4f,            // the box round somebody within which their balls keep light off: its corner, and 1 / size of its cells
   cells: array<vec4u, ${CELLS ** 3 / 8}>,        // for every cell the balls that reach it, a bit for each
   touch: vec4f,                       // the picture of whoever is there from below: its middle (x, z), the height it begins at; w: so far from the middle they reach
+  table: vec4f,                       // the same for what of them is above a table, while their legs are under it
 }
 // x: glow, softness (below 0: outdoors), daylight let in, its four lamps; y: where its light comes from, window
 // six: the light of the place where it is held now, from +x, -x, +y, -y, +z, -z; w of the first: how much of that it has instead of its own
@@ -71,8 +72,8 @@ struct Stuff { tint: vec3f, rough: f32, size: f32, metal: f32, bump: f32, sheen:
 @group(0) @binding(12) var nearer: sampler_comparison;
 @group(0) @binding(13) var views: texture_2d_array<f32>;
 @group(0) @binding(14) var shows: texture_2d_array<f32>;
-@group(0) @binding(15) var soles: texture_depth_2d;
-@group(0) @binding(16) var lows: texture_2d<f32>;
+@group(0) @binding(15) var soles: texture_depth_2d_array;
+@group(0) @binding(16) var lows: texture_2d_array<f32>;
 
 // Most of what one sees is a wall, a floor or furniture. What only glass, screens, lamps, mirrors and the like need is left out for them, which
 // makes every point of the picture cheaper: draw.js makes two versions of the drawing, and says which things are special
@@ -162,28 +163,29 @@ const ROUND = array<vec2f, 12>(${round});
 // surface, not on it
 const NEAR = array<vec3f, ${NEAR.length}>(${NEAR.map((v) => `vec3f(${v.map((x) => x.toFixed(4)).join(', ')})`).join(', ')});
 // how nearly somebody meets the ground at a place of the picture from below, 0 to 1, evenly between its four nearest points
-fn meets(at: vec2f, up: f32, deep: f32) -> f32 {
-  let c = floor(at - 0.5); let f = at - 0.5 - c; var k = vec4f(0.0);
+fn meets(at: vec2f, up: f32, deep: f32, k: u32) -> f32 {
+  let c = floor(at - 0.5); let f = at - 0.5 - c; var near = vec4f(0.0);
   for (var i = 0; i < 4; i++) {
-    let gap = up + ${(2 * REACH).toFixed(1)} * textureLoad(soles, vec2i(c) + vec2i(i & 1, i >> 1), 0);
-    if (gap > -deep) { k[i] = clamp(1.0 - gap * ${(1 / SEAM).toFixed(1)}, 0.0, 1.0); }
+    let gap = up + ${(2 * REACH).toFixed(1)} * textureLoad(soles, vec2i(c) + vec2i(i & 1, i >> 1), k, 0);
+    if (gap > -deep) { near[i] = clamp(1.0 - gap * ${(1 / SEAM).toFixed(1)}, 0.0, 1.0); }
   }
-  return mix(mix(k.x, k.y, f.x), mix(k.z, k.w, f.x), f.y);
+  return mix(mix(near.x, near.y, f.x), mix(near.z, near.w, f.x), f.y);
 }
-fn touching(p: vec3f, deep: f32) -> f32 {
-  let to = vec2f(p.x - H.touch.x, H.touch.y - p.z);
-  let at = (to + ${REACH.toFixed(1)}) * ${(SOLES / 2 / REACH).toFixed(1)}; let up = H.touch.z - p.y;
-  if (up + ${(2 * REACH).toFixed(1)} * textureLoad(lows, vec2i(at / ${LOWS.toFixed(1)}), 0).r > ${HIGH}) { return 1.0; }
+// below, k: the picture that counts here, H.touch or H.table
+fn touching(p: vec3f, deep: f32, below: vec4f, k: u32) -> f32 {
+  let to = vec2f(p.x - below.x, below.y - p.z);
+  let at = (to + ${REACH.toFixed(1)}) * ${(SOLES / 2 / REACH).toFixed(1)}; let up = below.z - p.y;
+  if (up + ${(2 * REACH).toFixed(1)} * textureLoad(lows, vec2i(at / ${LOWS.toFixed(1)}), k, 0).r > ${HIGH}) { return 1.0; }
   var dark = 0.0; var least = 1.0;
   for (var i = 0; i < ${NEAR.length}; i++) {
-    let gap = up + ${(2 * REACH).toFixed(1)} * textureLoad(soles, vec2i(at + NEAR[i].xy), 0);
-    if (gap > -deep) { let k = clamp(1.0 - gap * NEAR[i].z, 0.0, 1.0); dark += k * k; if (i < 6) { least = min(least, gap); } }
+    let gap = up + ${(2 * REACH).toFixed(1)} * textureLoad(soles, vec2i(at + NEAR[i].xy), k, 0);
+    if (gap > -deep) { let q = clamp(1.0 - gap * NEAR[i].z, 0.0, 1.0); dark += q * q; if (i < 6) { least = min(least, gap); } }
   }
   dark = max(0.25, 1.0 - ${(1.2 / NEAR.length).toFixed(4)} * dark);
   if (least > ${SEAM}) { return dark; }
   // right where they touch there is a narrow seam that hardly any light reaches
   let a = vec2f(2.3, 0.8); let b = vec2f(-0.8, 2.3);
-  let seam = meets(at + a, up, deep) + meets(at + b, up, deep) + meets(at - a, up, deep) + meets(at - b, up, deep);
+  let seam = meets(at + a, up, deep, k) + meets(at + b, up, deep, k) + meets(at - a, up, deep, k) + meets(at - b, up, deep, k);
   return dark * (1.0 - 0.85 * smoothstep(0.05, 0.65, seam * 0.25));
 }
 // the shadow of whoever is there, and the dark where they touch something
@@ -210,7 +212,8 @@ fn under(p: vec3f, n: vec3f, deep: f32, on: f32) -> f32 {
     bits = (H.cells[k >> 3u][(k >> 1u) & 3u] >> (16u * (k & 1u))) & 0xffffu;
   }
   // feet and hands touch things further out than their balls reach
-  let touched = n.y > 0.5 && max(abs(p.x - H.touch.x), abs(p.z - H.touch.y)) < H.touch.w;
+  let over = p.y > H.table.z; let below = select(H.touch, H.table, over);
+  let touched = n.y > 0.5 && max(abs(p.x - below.x), abs(p.z - below.y)) < below.w;
   if (bits == 0u && !touched) { return full; }                            // most of a room is out of reach of whoever is there
   while (bits != 0u) {
     let b = H.balls[countTrailingZeros(bits)]; bits &= bits - 1u;
@@ -219,7 +222,7 @@ fn under(p: vec3f, n: vec3f, deep: f32, on: f32) -> f32 {
     let d = sqrt(d2);
     close *= 1.0 - 0.75 * clamp(dot(n, v) / d * 0.6 + 0.4, 0.0, 1.0) * max(min(b.w * b.w / d2, 1.0) - 0.0714, 0.0) * 1.077;
   }
-  if (touched) { full *= mix(1.0, touching(p, deep), on); }
+  if (touched) { full *= mix(1.0, touching(p, deep, below, select(0u, 1u, over)), on); }
   return full * mix(1.0, close, 0.8);
 }
 // what lies outside: a picture for the day and one for the evening
