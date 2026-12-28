@@ -400,7 +400,9 @@ export class Home {
     if (this.held.has(g.part)) return false; // the knife on the board, while somebody cuts with it
     if (this.carried.has(g.thing)) return true;
     if (this.outside) return this.shownModel(g, camera.eye);
-    const kind = this.things[g.thing]?.kind;
+    const thing = this.things[g.thing],
+      kind = thing?.kind;
+    if (g.part === 'screen' && over(thing, camera.eye)) return false; // nobody looks out of the shower through the frame of its glass
     if (g.thing !== 'room' && (!g.part || kind === 'curtain') && this.before(camera.eye, g)) return false;
     // is any corner of its box where its room can be seen? Parts that move get some space
     const part = this.seen.part(g.room, g.thing),
@@ -825,6 +827,7 @@ const inBox = ([x, y, z, wide, high, deep, turn], p, m = 0) => {
   const [u, v, c, s] = [p[0] - x, p[2] - z, Math.cos(turn), Math.sin(turn)];
   return Math.abs(p[1] - y) < high / 2 + m && Math.abs(c * u - s * v) < wide / 2 + m && Math.abs(s * u + c * v) < deep / 2 + m;
 };
+const over = ({ at, turn, size }, p) => inBox([at[0], p[1], at[2], size[0], 1, size[2], turn], p);
 const within = (b, p, m = 0) => p[0] > b[0] - m && p[0] < b[2] + m && p[2] > b[1] - m && p[2] < b[3] + m;
 
 // the floor of an opening in a wall, with a hand's breadth on both sides

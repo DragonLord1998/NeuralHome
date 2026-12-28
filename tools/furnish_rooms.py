@@ -556,7 +556,7 @@ def bathtub(t):
         + rod(0.03, 0.012, "brass", 24, (-0.02, 2.588, 0)),
         BRASS,
     )
-    s += (
+    screen = (
         plate(0.50, 1.42, "glass", (-w / 2 + 0.27, h + 0.715, d / 2 - 0.03), up=(0, 0, 1), two=True)
         + paint(rbox(0.012, 1.42, 0.018, 0.002, "brass", (-w / 2 + 0.014, h + 0.715, d / 2 - 0.03)), BRASS)
         + paint(rbox(0.50, 0.012, 0.018, 0.002, "brass", (-w / 2 + 0.27, h + 1.43, d / 2 - 0.03), grain="x"), BRASS)
@@ -571,7 +571,7 @@ def bathtub(t):
         + rod(0.016, 0.012, "brass", 18).turned("z", -math.pi / 2).moved(x, y, 0.07),
         BRASS,
     )
-    return {"": s, "tap": lever(0.75), "shower": lever(1.02)}
+    return {"": s, "screen": screen, "tap": lever(0.75), "shower": lever(1.02)}
 
 
 def soap():

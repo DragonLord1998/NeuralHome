@@ -40,6 +40,18 @@ test('in a doorway one sees both sides', () => {
   }
 });
 
+test('from over the bath one does not look through the frame of its screen', () => {
+  const home = open(),
+    screen = home.groups.find((g) => g.part === 'screen'),
+    shown = (eye, ahead) => {
+      const c = camera(eye, ahead);
+      home.seen.look(c);
+      return home.shown(screen, c);
+    };
+  assert.equal(shown([-2.4, 1.9, -5.2], [0, 0, 1]), false);
+  assert.equal(shown([-2.4, 1.9, -3.2], [0, 0, -1]), true);
+});
+
 // from many places to many places: whenever only air, glass and doors lie between them, the second is in the part of the picture that is drawn
 test('nothing that can be seen is left away', () => {
   let state = 7;
