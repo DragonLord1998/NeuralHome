@@ -4,7 +4,7 @@ A furnished flat where everything can be used: doors, lamps, taps, drawers, beds
 
 **[Open the demo](https://dragonlord1998.github.io/NeuralHome/)**. Walk through the flat, tap things to use them, change to the evening, or look at everything from above. [`?home=cabin`](https://dragonlord1998.github.io/NeuralHome/?home=cabin) shows the small cabin. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
-[![The living room of the flat in the demo](docs/demo.webp)](https://dragonlord1998.github.io/NeuralHome/)
+[![The flat from above as evening comes and the lamps go on, the living room with its fan, and the kitchen with a tap, a drawer and a cupboard in use](docs/demo.gif)](https://dragonlord1998.github.io/NeuralHome/)
 
 It runs in the browser with WebGPU, needs no build step and no packages, and works without any character. For the characters of the Neural series it also holds what they need to live in it: what can be used and how, where one stands and sits, boxes for collisions, and a way finder.
 
@@ -16,7 +16,7 @@ python serve.py
 
 Open `http://localhost:8000` in a browser with WebGPU. Drag to look round, tap the floor to walk, tap a thing to use it; `W A S D` and the arrow keys walk too, the wheel or two fingers zoom. A blanket can be pulled. "Things" lists everything in the room that can be switched or opened, also for the keyboard. `?home=cabin` shows a second, small home.
 
-**Where it stands (28 December 2026):** works, online: a furnished flat, a small cabin, and an empty bright room to look at somebody. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, online: a furnished flat, a small cabin, and an empty bright room to look at somebody. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Completed
 

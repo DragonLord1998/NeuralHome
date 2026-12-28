@@ -1,6 +1,6 @@
 # Roadmap of NeuralHome
 
-**Status on 28 December 2026:** works, online: a furnished flat, a small cabin, and an empty bright room to look at somebody.
+**Status on 29 December 2026:** works, online: a furnished flat, a small cabin, and an empty bright room to look at somebody.
 
 Every change that finishes something also brings this list up to date. "Done" means: tested, and online with that change.
 
